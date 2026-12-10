@@ -8,12 +8,16 @@ A personal, installable web app for tracking tennis and padel racket use, setups
 - Keep floating, timestamped thoughts in a global journal, optionally linked to any number of sessions, rackets, or setups.
 - Log a session across one or more rackets, including an optional ordered racket rotation with a duration for each block.
 - Record optional per-racket lent use with or without your own session; it adds equipment wear without increasing your own play or body/load time.
-- Browse a collapsed, sport-specific session history below the Tennis and Pádel racket cards; expand entries or copy a complete multi-racket session.
+- Browse a collapsed, sport-specific session history; expand entries, use the small edit/copy icons, or copy all sessions for that sport.
 - Keep Play, Feel, and Look in collapsible sections of the same session form. Multi-racket time is recorded as ordered blocks, with repeated racket use supported.
 - Record session kinds, optional opponent levels, and physical intensity separately.
 - For tennis, record optional descriptive Feel ratings, per-aspect racket preferences, a match-choice verdict, and a per-racket Feel note. Look condition chips, notes, and photos are per racket.
-- Track expected played hours and calendar age for current string jobs with separate progress bars.
-- Padel sessions record play time only; tennis-only Feel and Look fields are not shown.
+- Track expected played hours and calendar age in decimal weeks for current string jobs with separate progress bars.
+- Track overgrip changes and expected playable hours for both tennis and pádel, including wear from lent use.
+- Pádel sessions support the same Play notes and Body fields as tennis; tennis-only Feel and Look fields are not shown.
+- Open Pain and Load directly from the single-row mode selector.
+- In each sport, browse rackets, racket time split (when there are multiple rackets), all activity, then session history. Sport activity and time split default to All.
+- All chart ranges fit their complete timeline without horizontal scrolling; finite ranges retain historical scrolling. Each racket's All timeline begins at its acquisition/addition date, or earlier recorded use/setup if present. Independently scaled All timelines need not have the same calendar span; select the same finite range for date-aligned comparisons.
 - Keep arm/body check-ins separate from sessions, with optional play-session and racket attribution.
 - Review racket and setup history, Feel summaries, and free-power/firmness trends.
 - Use the app offline after the static shell has been loaded; session data stays in browser storage.

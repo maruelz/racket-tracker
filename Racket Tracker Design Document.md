@@ -32,7 +32,7 @@ It is a static Progressive Web App (PWA). There is no account, server-side appli
 
 The app uses IndexedDB database `rt`, with the `kv` store for the main data object and `ph` for photo data. The current schema version is 1. Totals and other summaries are derived from entries rather than stored separately.
 
-Rackets can be tennis or padel. Tennis rackets may have string and overgrip jobs, which have dates, setup details, and optional photos. Entries record play sessions, notes, or body check-ins. One multi-racket session is represented by multiple entries sharing a `sessionId`; each entry carries the share of hours attributed to its racket.
+Rackets can be tennis or padel. Both sports support overgrip jobs; tennis also supports string jobs. Jobs have dates, setup details, expected playable hours, and optional photos. Entries record play sessions, notes, or body check-ins. One multi-racket session is represented by multiple entries sharing a `sessionId`; each entry carries the share of hours attributed to its racket. Play notes are available for both sports.
 
 Floating thoughts are stored separately in `thoughts`; they do not replace or alter notes attached to sessions, rackets, workouts, or check-ins. A thought has an event date, optional event time, creation/update timestamps, text, and an optional list of links to sessions, rackets, string jobs, or overgrip jobs. Links are independent references and are not deleted when the related record is removed.
 
@@ -52,9 +52,13 @@ See `DATA_SPEC.md` for the complete record shapes, fields, and compatibility req
 
 ### Home
 
-The home screen shows racket cards with equipment-use hours (your play plus lent use) and, for tennis rackets, current string and overgrip summaries. It also shows body/arm status and provides global actions to log a session or create a body check-in. Personal play-session counts remain separate from equipment-use totals. Its global tabs include Thoughts, a standalone chronological journal for floating notes. Thoughts are created and managed there rather than from session, racket, or setup forms. Padel cards omit tennis setup details.
+The home screen shows racket cards with equipment-use hours (your play plus lent use), usage charts, and current overgrip summaries and wear bars. Tennis cards also show string summaries, playable-hour bars, and calendar age in decimal weeks. Global tabs are Tennis, Padel (when present), Pain, Load, and Thoughts in a single row. Personal play-session counts remain separate from equipment-use totals. Thoughts is a standalone chronological journal for floating notes, managed there rather than from session, racket, or setup forms.
 
-The Tennis and Pádel home tabs each show a collapsed **Sessions history** below their racket cards. It groups multi-racket entries into one chronological session, expands to show the recorded details, and offers one-click copying of the complete session text.
+The Tennis and Pádel home tabs order their cards as rackets, **Racket time split** (with multiple rackets), **All tennis activity** or **All pádel activity**, then collapsed **Sessions history**. Sport activity and time split default to All unless a range preference is saved. History groups multi-racket entries into one chronological session, expands to show the recorded details, and has adjacent small edit/copy icons plus a heading-level **Copy all** for that sport.
+
+Every time-range selector supports All. All fits the entire timeline in the visible chart width without horizontal scrolling; finite windows retain a fixed daily scale and historical scrolling. Racket timelines start at the earliest acquisition/addition, recorded use, or setup date for that racket, not an unrelated racket's history. Independent All timelines therefore need not be date-aligned. Range changes preserve page scroll position and expanded history entries.
+
+Typography uses shared CSS size and weight tokens: racket names are 18px, card titles 16px semibold, equipment names and subsection headings 14px, body text 15px, field labels 13px, and metadata/chips 12px. Large numeric summaries use 24px; chart axes remain compact. These roles are shared by Tennis, Pádel, Pain, Load, Thoughts, racket detail views, and forms. Card titles are not shrunk to make range controls fit; controls can move below the title on unusually narrow layouts.
 
 Tapping a racket opens its detail view. The detail view has a Log tab and, for tennis, a Setups tab. The Log view shows the racket's entries and related setup events. Setups shows string and overgrip history, hours per setup, and tennis Feel summaries where data exists.
 

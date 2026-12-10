@@ -3,7 +3,8 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(__dirname+'/index.html','utf8');
 let js=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
 js=js.replace(/\(async\(\)=>\{db=migrate[\s\S]*\}\)\(\);\s*$/,''); // drop boot IIFE
-const stub=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
+let sheetValues=null;
+const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
 const els=[];const doc={querySelector:()=>stub,querySelectorAll:q=>q==='[data-chart]'?els:[],addEventListener(){},createElement:()=>stub};
 const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null,setItem(){}},history:stub,addEventListener(){},navigator:{},console,setTimeout,clearTimeout,Date,Math,alert(){},confirm:()=>true};
 ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,pick,norm,upgradeFatigueScale,fatigueEstimate,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},CS,bindChartScrolls,today}',ctx);
@@ -115,7 +116,7 @@ const A=ctx.api;
  assert.strictEqual(JSON.stringify([...A.stoppedDates()].sort()),'["2026-01-01","2026-01-03"]','pain and fatigue stop markers share dates without duplicates');
 }
 {
- const realForm=ctx.form;let save;ctx.form=(title,fields,ok)=>{assert(Array.from(fields).some(f=>f.k==='chk'&&f.l==='Stopped or skipped because of my body'),'pain check-in exposes the same checkbox as fatigue');save=ok};
+ const realForm=ctx.form;let save;ctx.form=(title,fields,ok)=>{assert(Array.from(fields).some(f=>f.t==='chk'&&f.k==='stopped'&&f.l==='Stopped or skipped because of my body'),'pain check-in exposes the same checkbox as fatigue');save=ok};
  A.db={entries:[],fatigue:[]};A.bodyF();const values=Object.fromEntries(vm.runInContext('JJ.map(([k])=>[k,""])',ctx));Object.assign(values,{date:'2026-01-04',time:'',stopped:true,note:''});assert.strictEqual(save(values),undefined,'pain stop can be saved without a fatigue level or pain score');assert.strictEqual(A.db.entries[0].body.stopped,true,'stop-only pain check-in persists its marker');ctx.form=realForm;
 }
 const jobs=()=>[{id:'old',racketId:'r',startDate:'2026-10-01',endDate:'2026-11-01',auto:1},{id:'new',racketId:'r',startDate:'2026-11-01',time:'10:00',endDate:null}];
@@ -175,7 +176,7 @@ const bodies=A.db.entries.filter(e=>e.body&&e.checkId==='C1');assert.strictEqual
 {const un=A.slideH({k:'o',l:'Onset',min:30,max:150,step:5,bare:1,v:null}),old=A.slideH({k:'o',l:'Onset',min:30,max:150,step:5,bare:1,v:20}),pn=A.slideH({k:'e',l:'Elbow',min:0,max:10,u:'/10',v:null}),ch=A.chipsH({k:'iv',l:'Intensity',o:[['1','Low'],['2','Normal']],v:2});
  assert(/min=25 max=150/.test(un)&&/value=""/.test(un)&&!/Not recorded|<b data-sv>:/.test(un),'onset: unset stop below 30, bare label');assert(/min=15/.test(old)&&/value="20"/.test(old),'existing onset 20 preserved, range widened');
  assert(/min=-1 max=10/.test(pn)&&/Elbow<b data-sv>: –/.test(pn),'pain: unset at left');assert(!/Not recorded/.test(ch)&&/chip on" data-v="2"/.test(ch),'chips: no unset chip');
-const sj=vm.runInContext("sessF.toString()",ctx);assert(!/rel/.test(sj.match(/Log session[\s\S]{0,400}/)[0].replace(/relative|rel=/g,'')),'rel field gone');assert(sj.includes("['2','A bit tired']")&&sj.includes("['3','Very tired']")&&sj.includes("['4','Exhausted']"),'session Body at start uses the four fatigue levels');assert(sj.includes('Select multiple for mixed levels')&&sj.includes('Your physical effort; opponent level is separate'),'session guidance is inline with its heading');assert(!sj.includes('data-block-up')&&!sj.includes('data-block-down'),'racket allocation rows no longer include reorder buttons');assert(sj.includes('useBlocks=sel.length>1')&&sj.includes('hidden=sel.length<2||!useBlocks'),'racket allocation activates only with multiple rackets');assert(html.includes('.chip{padding:6px 12px;font-size:12px}')&&!html.includes('compact-choice'),'chips and session context headings use consistent styling');}
+const sj=vm.runInContext("sessF.toString()",ctx);assert(!/rel/.test(sj.match(/Log session[\s\S]{0,400}/)[0].replace(/relative|rel=/g,'')),'rel field gone');assert(sj.includes("['2','A bit tired']")&&sj.includes("['3','Very tired']")&&sj.includes("['4','Exhausted']"),'session Body at start uses the four fatigue levels');assert(sj.includes('Select multiple for mixed levels')&&sj.includes('Your physical effort; opponent level is separate'),'session guidance is inline with its heading');assert(!sj.includes('data-block-up')&&!sj.includes('data-block-down'),'racket allocation rows no longer include reorder buttons');assert(sj.includes('useBlocks=sel.length>1')&&sj.includes('hidden=sel.length<2||!useBlocks'),'racket allocation activates only with multiple rackets');assert(sj.includes('class=session-context-chips')&&!html.includes('compact-choice'),'chips and session context headings use consistent styling');}
 {
  const sj=ctx.sessF.toString();
  assert(sj.includes("section('lent'")&&sj.includes('Record each racket’s total time used by someone else'),'session form has a separate Lent accordion');
@@ -183,8 +184,100 @@ const sj=vm.runInContext("sessF.toString()",ctx);assert(!/rel/.test(sj.match(/Lo
 }
 for(const f of[()=>A.sessF('r'),()=>A.sessF('r',A.db.entries.find(e=>e.sessionId)),()=>A.bodyF(),()=>A.fatF(),()=>A.workoutF(),()=>A.bodyF(A.db.entries.find(e=>e.body)),()=>A.fatF(A.db.fatigue[0])])f();
 A.buildIx();out='';A.tab='O';out+=A.mainList()+A.detail('r');for(const k of['P','L'])A.bt=k,out+=A.bodyView();assert(!/NaN|undefined/.test(out),'re-render has NaN/undefined: '+(out.match(/.{40}(NaN|undefined).{40}/)||[''])[0]);const ids=Object.keys(A.CS);assert(ids.length>=9,'charts registered: '+ids.length);
-for(const id of ids){const el={dataset:{chart:id},clientWidth:330,scrollWidth:4000,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};els.push(el);}
+for(const id of ids){const el={dataset:{chart:id},style:{},clientWidth:330,scrollWidth:4000,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};els.push(el);}
 A.bindChartScrolls();
 for(const el of els){assert(/^<svg/.test(el.innerHTML),el.dataset.chart+' drew');assert(!/NaN|undefined|Infinity/.test(el.innerHTML),el.dataset.chart+' has NaN/undefined/Infinity in SVG');}
 A.buildIx();const pv=vm.runInContext("padelView()+(tab='O',detail('p'))",ctx);assert(!/NaN|undefined/.test(pv),'padel html');assert(A.CS['padel']&&A.CS['padel-cumulative']&&A.CS['racket-p'],'padel charts');const w=A.CS['padel'];assert.strictEqual(w.dates.length>=28,true);
 console.log('OK: logic asserts passed;',ids.length,'charts built and drawn without NaN:',ids.join(', '));
+{
+ const tennis=vm.runInContext("allSessionsCopyText('tennis')",ctx),padel=vm.runInContext("allSessionsCopyText('padel')",ctx);
+ assert(tennis.includes('Pure')&&!tennis.includes('Pádel session'),'copy all is scoped to the current sport');
+ assert(padel.includes('Pádel session')&&!padel.includes('Tennis session'),'padel copy all excludes tennis');
+ assert.strictEqual((tennis.match(/Tennis session ·/g)||[]).length,A.sessionGroups('tennis').length,'copy all includes each grouped session exactly once');
+ assert(A.sessionHistory('tennis').includes('Copy all')&&A.sessionHistory('padel').includes('Copy all'));
+ assert(A.sessionHistory('tennis').includes('class=icon-button data-edit-session=')&&A.sessionHistory('tennis').includes('<rect x="8"'),'session actions are adjacent edit/copy icons');
+ const age=A.strAgeMeter({startDate:A.today(),expectedAgeDays:42});
+ assert(age.includes('0.0 weeks elapsed')&&age.includes('6.0 weeks expected'),'calendar age uses decimal weeks');
+ const originalDate=A.db.entries[0].date;
+ A.db.entries[0].date='2010-01-01';A.db.fatigue.push({id:'ancient',date:'2009-01-01',level:1});
+ A.buildIx();const dates=vm.runInContext('IX.dates',ctx);
+ assert.strictEqual(dates[0],'2009-01-01','all time includes fatigue before the first sport session');
+ assert.strictEqual(dates.at(-1),A.today(),'long histories are not truncated after 4000 days');
+ A.db.entries[0].date=originalDate;A.db.fatigue.pop();
+ A.db.rackets.find(r=>r.id==='p').acquired=T(10);
+ vm.runInContext("chartPrefs['racket-p']={days:9999}",ctx);
+ A.buildIx();A.tab='O';A.detail('p');
+ assert.strictEqual(A.CS['racket-p'].dates[0],T(10),'racket timeline starts at its own inception rather than global sport history');
+ assert(!A.CS['racket-p'].dates.includes(T(30)),'racket timeline excludes unrelated earlier racket use');
+ // Exercise every chart in All and a finite range, including the shared cumulative range.
+ els.length=0;
+ for(const [id,s] of Object.entries(A.CS)){
+  vm.runInContext(`chartPrefs[grp(${JSON.stringify(id)})]={days:9999}`,ctx);
+  els.push({dataset:{chart:id},style:{},clientWidth:283,scrollWidth:6000,scrollLeft:10,innerHTML:'',previousElementSibling:{style:{},innerHTML:''}});
+ }
+ A.bindChartScrolls();
+ for(const el of els){
+  assert(el.innerHTML.startsWith('<svg width=283 '),el.dataset.chart+' All fits the available width');
+  assert.strictEqual(el.style.overflowX,'hidden',el.dataset.chart+' All disables horizontal scrolling');
+  assert.strictEqual(el.scrollLeft,0,el.dataset.chart+' All discards historical scroll offsets');
+ }
+ vm.runInContext("chartPrefs['racket-p']={days:7}",ctx);A.bindChartScrolls();
+ const finite=els.find(e=>e.dataset.chart==='racket-p');
+ assert.strictEqual(finite.style.overflowX,'auto','finite ranges retain historical scrolling');
+ assert(+finite.innerHTML.match(/^<svg width=(\d+)/)[1]>finite.clientWidth,'finite range keeps its chosen daily scale');
+ assert.strictEqual(vm.runInContext("racketDates({id:'brand-new',acquired:today()},'brand-new').length",ctx),28,'new racket finite charts retain full recent windows');
+ vm.runInContext("chartPrefs['brand-new']={days:9999}",ctx);
+ assert.strictEqual(vm.runInContext("racketDates({id:'brand-new',acquired:today()},'brand-new').length",ctx),1,'new racket All excludes days before its inception');
+}
+console.log('OK: all-time chart geometry, history copying, racket dates and week ages');
+{
+ const realRender=ctx.render,realQuery=doc.querySelector;
+ let details=[{open:true},{open:false},{open:true}],position;
+ const main={style:{},offsetHeight:2500,querySelectorAll:()=>details};
+ ctx.scrollX=0;ctx.scrollY=1234;ctx.scrollTo=p=>position=p;
+ doc.querySelector=q=>q==='#m'?main:stub;ctx.render=()=>{details=details.map(()=>({open:false}))};
+ vm.runInContext("setRange('tennis',7)",ctx);
+ assert.strictEqual(position.top,1234,'range changes restore the vertical page position');
+ assert.deepStrictEqual(details.map(e=>e.open),[true,false,true],'range changes keep expanded session histories');
+ assert.strictEqual(main.style.minHeight,'','temporary layout protection is removed after rendering');
+ ctx.render=realRender;doc.querySelector=realQuery;
+ A.db.rackets.push({id:'p2',name:'Padel spare',sport:'padel'});A.buildIx();
+ for(const [tab,sp] of [['T','tennis'],['P','pádel']]){
+  const page=vm.runInContext(`ht='${tab}';mainList()`,ctx),split=page.indexOf('Racket time split'),activity=page.indexOf(`All ${sp} activity`),history=page.indexOf('Sessions history');
+  assert(page.indexOf('data-range="racket-home-')<split&&split<activity&&activity<history,sp+' home cards follow racket, split, activity, history order');
+  const modes=page.match(/class="row mode-tabs"[\s\S]*?<\/div>/)[0];
+  assert(modes.includes('>Pain<')&&modes.includes('>Load<')&&!modes.includes('>Body<'),'Pain and Load replace Body in the main mode row');
+ }
+ const load=vm.runInContext("ht='L';mainList()",ctx);
+ assert(load.includes('Load and fatigue'),'saved Load mode opens load charts directly');
+ vm.runInContext("ht='T'",ctx);
+}
+(async()=>{
+ const realForm=ctx.form;let fields,onSave;
+ ctx.form=(title,fs,save)=>{fields=fs;onSave=save};
+ try{
+  A.sessF('p');
+  const play=fields.find(f=>f.t==='html').h;
+  assert(play.includes('<textarea name=playNote')&&!play.includes('data-tennis-only'),'padel exposes the same Play note field');
+  sheetValues={'[name=tot]':{value:'60'},'[name=playNote]':{value:'  Padel session note  '}};
+  await onSave({date:A.today(),time:''});
+  const entry=A.db.entries.find(e=>e.note==='Padel session note');
+  assert(entry&&entry.racketId==='p','padel note is trimmed and saved');
+  sheetValues=null;
+  A.sessF('p',entry);
+  assert(fields.find(f=>f.t==='html').h.includes('Padel session note'),'editing preloads the saved padel note');
+  sheetValues={'[name=tot]':{value:'60'},'[name=playNote]':{value:'Updated padel note'}};
+  await onSave({date:A.today(),time:''});sheetValues=null;
+  A.tab='S';assert(A.detail('p').includes('Updated padel note'),'padel notes appear in per-racket history');
+  A.jobF('g','new','p');
+  assert(fields.some(f=>f.k==='target'&&f.v===10),'padel overgrip starts with the same expected hours as tennis');
+  onSave({mm:'Tacky padel',sd:A.today(),tm:'',target:8,nt:''});A.norm();A.buildIx();
+  const grip=A.db.overgripJobs.find(g=>g.racketId==='p');
+  assert.strictEqual(entry.overgripJobId,grip.id,'padel session wear is attributed to the overgrip');
+  assert.strictEqual(grip.targetHours,8,'padel overgrip expected life is saved');
+  assert(A.wkBlock(A.db.rackets.find(r=>r.id==='p')).includes('equipment use'));
+  const overview=A.racketOverview(A.db.rackets.find(r=>r.id==='p'),A.db.entries.filter(e=>e.racketId==='p'));
+  assert(overview.includes('Tacky padel')&&overview.includes('8.0 h expected'),'padel overview displays the overgrip wear bar and expectation');
+  console.log('OK: range position, mode navigation, sport card order, padel note editing and overgrip wear');
+ }finally{sheetValues=null;ctx.form=realForm}
+})().catch(error=>{console.error(error);process.exitCode=1});
