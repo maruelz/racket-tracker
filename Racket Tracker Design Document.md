@@ -32,7 +32,7 @@ It is a static Progressive Web App (PWA). There is no account, server-side appli
 
 The app uses IndexedDB database `rt`, with the `kv` store for the main data object and `ph` for photo data. The current schema version is 1. Totals and other summaries are derived from entries rather than stored separately.
 
-Rackets can be tennis or padel. Both sports support overgrip jobs; tennis also supports string jobs. Jobs have dates, setup details, expected playable hours, and optional photos. Entries record play sessions, notes, or body check-ins. One multi-racket session is represented by multiple entries sharing a `sessionId`; each entry carries the share of hours attributed to its racket. Play notes are available for both sports.
+Rackets can be tennis or padel. Both sports support overgrip jobs; tennis also supports string jobs. Jobs have dates, setup details, expected playable hours, and optional photos. String jobs may also record expected undegraded hours and age, marked on their gauges when within the playable scales; use or age beyond each mark is striped. Entries record play sessions, notes, or body check-ins. One multi-racket session is represented by multiple entries sharing a `sessionId`; each entry carries the share of hours attributed to its racket. Play notes are available for both sports.
 
 Floating thoughts are stored separately in `thoughts`; they do not replace or alter notes attached to sessions, rackets, workouts, or check-ins. A thought has an event date, optional event time, creation/update timestamps, text, and an optional list of links to sessions, rackets, string jobs, or overgrip jobs. Links are independent references and are not deleted when the related record is removed.
 

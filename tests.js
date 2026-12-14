@@ -369,6 +369,8 @@ const A=ctx.api;
  assert(A.sessionHistory('tennis').includes('Lent use')&&A.sessionHistory('tennis').includes('Aero 30 min'),'session history shows lent racket and duration');
  assert(A.sessionCopyText('S').includes('Lent use: Aero 30 min, Blade 15 min'),'copied session includes all lent use without changing the personal total');
  A.buildIx();A.tab='O';const overview=A.detail('r2');assert(overview.includes('0.5 h</strong>')&&overview.includes('lifetime equipment use'),'lent-only racket overview shows equipment total');assert(overview.includes('0.0 h my play · 0 my-play sessions'),'lent-only racket overview keeps personal session totals explicit');
+ assert(!overview.includes('Solid: my play')&&!A.wkBlock(A.db.rackets[1]).includes('lighter: lent use'),'racket charts omit the legend line');
+ assert(A.CS['racket-r2'].tip(A.CS['racket-r2'].dates.indexOf('2026-11-24')).includes('30 min lent'),'chart day details still identify lent use');
  A.tab='S';assert(A.detail('r2').includes('Lent to opponent · 30 min'),'racket history shows lent use as its own event');
  A.buildIx();A.tab='O';A.detail('r2');assert.strictEqual(A.CS['racket-r2'].segs.find(x=>x.length)[0].o,.45,'lent chart remains a lighter stacked equipment segment');
  assert.strictEqual(A.lentMinutesFit([{racketId:'r2',minutes:30},{racketId:'r3',minutes:20}],60),true,'lent totals may fill or use part of the linked session');
@@ -403,6 +405,75 @@ const A=ctx.api;
  assert.strictEqual(A.db.stringJobs[4].stringer,'Jamie','stringer is trimmed and saved');
  assert(A.sTxt(A.db.stringJobs[4]).includes('Stringer: Jamie'),'stringer is shown in setup history');
  ctx.form=realForm;
+}
+{
+ const realForm=ctx.form,realAlert=ctx.alert;let fields,save,warning;
+ ctx.form=(title,fs,ok)=>{fields=fs;save=ok};ctx.alert=message=>warning=message;
+ A.db={rackets:[{id:'r',name:'Pure',sport:'tennis',model:'Pure'}],stringJobs:[],overgripJobs:[],entries:[],workouts:[],sessionMetrics:[],settings:{}};
+ const values={mm:'Wilson Revolve',mt:24,cm:'',ct:null,same:true,kn:2,nm:'',sd:'2026-12-01',tm:'',nt:'',target:12,undegraded:6,ageWeeks:6};
+ A.jobF('s','new','r');assert(fields.some(f=>f.k==='undegraded'&&f.v==null),'new string setups offer an optional undegraded estimate');
+ assert.strictEqual(save(values),undefined);const job=A.db.stringJobs[0];assert.strictEqual(job.expectedUndegradedHours,6,'the estimate is saved on the string job');
+ A.db.entries.push({stringJobId:job.id,hours:3});
+ let meter=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);
+ assert(meter.includes('width:25%')&&meter.includes('left:50%')&&meter.includes('Estimated degradation begins after 6.0 h')&&!meter.includes('class=degraded-fill'),'marker uses the playable target without striping early usage');
+ A.buildIx();assert(!vm.runInContext("card(db.rackets[0])",ctx).includes('Expected undegraded:'),'racket card omits the extra text');assert(A.racketOverview(A.db.rackets[0],A.db.entries).includes('Expected undegraded: 6.0 h'),'racket detail shows the estimate');
+ A.db.entries[0].hours=6;meter=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);assert(!meter.includes('class=degraded-fill'),'the fill is solid at the degradation threshold');
+ A.db.entries[0].hours=9;meter=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);assert(meter.includes('width:50%')&&meter.includes('class=degraded-fill style="width:25%'),'only the recorded use after the threshold is striped');
+ A.db.entries[0].hours=15;meter=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);assert(meter.includes('class=degraded-fill style="width:50%'),'striping stops at the playable target');A.db.entries[0].hours=3;
+ assert.strictEqual(JSON.parse(JSON.stringify(A.db)).stringJobs[0].expectedUndegradedHours,6,'backups retain the estimate');
+ A.jobF('s','new','r');assert.strictEqual(fields.find(f=>f.k==='undegraded').v,6,'new setups inherit the current estimate');
+ A.jobF('s','fix','r',job);assert.strictEqual(fields.find(f=>f.k==='undegraded').v,6,'editing loads the estimate');
+ assert.strictEqual(save({...values,undegraded:-1}),false);assert(warning.includes('zero or greater'));assert.strictEqual(job.expectedUndegradedHours,6,'invalid values do not change the job');
+ assert.strictEqual(save({...values,undegraded:0}),undefined);meter=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);assert(meter.includes('left:0%')&&meter.includes('Estimated degradation begins after 0.0 h')&&meter.includes('class=degraded-fill'),'zero places the marker at the beginning and stripes all recorded use');
+ assert.strictEqual(save({...values,undegraded:15}),undefined);meter=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0],true)",ctx);assert(meter.includes('beyond expected playable hours')&&!meter.includes('aria-hidden=true')&&!meter.includes('class=degraded-fill'),'out-of-range estimates are explained rather than misplaced');
+ delete job.targetHours;assert.strictEqual(save({...values,target:null,undegraded:6}),undefined);meter=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0],true)",ctx);assert(meter.includes('set playable hours to show marker')&&!meter.includes('aria-hidden=true'),'an estimate without a playable target remains visible without a misleading marker');
+ assert.strictEqual(save({...values,undegraded:null}),undefined);assert(!('expectedUndegradedHours' in job),'clearing the field removes the estimate');assert(!vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx).includes('Expected undegraded:'),'existing jobs without an estimate have no new marker or label');
+ A.jobF('g','new','r');assert(!fields.some(f=>f.k==='undegraded'),'overgrips do not receive a string-only field');
+ ctx.form=realForm;ctx.alert=realAlert;
+}
+{
+ const realForm=ctx.form,realAlert=ctx.alert;let fields,save,warning;
+ ctx.form=(title,fs,ok)=>{fields=fs;save=ok};ctx.alert=message=>warning=message;
+ A.db={rackets:[{id:'r',name:'Pure',sport:'tennis',model:'Pure'}],stringJobs:[],overgripJobs:[],entries:[],workouts:[],sessionMetrics:[],settings:{}};
+ const date=n=>vm.runInContext(`dateOffset(${n})`,ctx),values={mm:'Revolve',mt:24,same:true,kn:2,sd:date(21),target:12,undegraded:6,ageWeeks:4,undegradedWeeks:2};
+ A.jobF('s','new','r');assert(fields.some(f=>f.k==='undegradedWeeks'&&f.v==null),'new string setups offer an optional undegraded age');
+ assert.strictEqual(save(values),undefined);const job=A.db.stringJobs[0];assert.strictEqual(job.expectedUndegradedAgeDays,14,'undegraded weeks are stored as days');
+ let age=A.strAgeMeter(job);
+ assert(age.includes('left:50%')&&age.includes('width:50%')&&age.includes('class=degraded-fill style="width:25%')&&age.includes('Estimated degradation begins after 2.0 weeks'),'calendar gauge marks and stripes the age beyond the estimate');
+ assert(!age.includes('Expected undegraded:'),'calendar estimate does not add text to the racket card');
+ A.buildIx();assert(A.racketOverview(A.db.rackets[0],[]).includes('Expected undegraded: 2.0 weeks'),'racket details show the calendar estimate');
+ assert(!A.strAgeMeter({...job,startDate:date(7)}).includes('class=degraded-fill')&&!A.strAgeMeter({...job,startDate:date(14)}).includes('class=degraded-fill'),'age before or at the marker remains solid');
+ assert(A.strAgeMeter({...job,startDate:date(35)}).includes('class=degraded-fill style="width:50%'),'calendar striping stops at the playable target');
+ assert.strictEqual(JSON.parse(JSON.stringify(A.db)).stringJobs[0].expectedUndegradedAgeDays,14,'backups retain the calendar estimate');
+ A.jobF('s','new','r');assert.strictEqual(fields.find(f=>f.k==='undegradedWeeks').v,2,'new setups inherit the current calendar estimate');
+ A.jobF('s','fix','r',job);assert.strictEqual(fields.find(f=>f.k==='undegradedWeeks').v,2,'editing restores the calendar estimate');
+ assert.strictEqual(save({...values,undegradedWeeks:-1}),false);assert(warning.includes('undegraded age'));assert.strictEqual(job.expectedUndegradedAgeDays,14,'invalid age leaves the saved job unchanged');
+ assert.strictEqual(save({...values,undegradedWeeks:0}),undefined);assert(A.strAgeMeter(job).includes('left:0%')&&A.strAgeMeter(job).includes('class=degraded-fill'),'zero age places the marker at the beginning');
+ assert.strictEqual(save({...values,undegradedWeeks:5}),undefined);age=A.strAgeMeter(job,true);assert(age.includes('beyond expected playable age')&&!age.includes('aria-hidden=true')&&!age.includes('class=degraded-fill'),'out-of-range age is explained without a misplaced marker');
+ assert.strictEqual(save({...values,undegradedWeeks:null}),undefined);assert(!('expectedUndegradedAgeDays' in job)&&job.expectedUndegradedHours===6,'clearing the age leaves the hours estimate intact');
+ assert(!A.strAgeMeter(job).includes('aria-hidden=true'),'a job without an age estimate has no calendar marker');
+ A.jobF('s','past','r');assert.strictEqual(fields.find(f=>f.k==='undegradedWeeks').v,null,'past jobs do not inherit the current age estimate');
+ A.jobF('g','new','r');assert(!fields.some(f=>f.k==='undegradedWeeks'),'overgrips do not receive the string age field');
+ ctx.form=realForm;ctx.alert=realAlert;
+}
+{
+ A.db={rackets:[{id:'r',sport:'tennis'}],stringJobs:[{id:'s',racketId:'r',targetHours:12}],overgripJobs:[{id:'g',racketId:'r',targetHours:16}],entries:[{stringJobId:'s',hours:4.6},{overgripJobId:'g',hours:12.7}],sessionMetrics:[]};
+ let string=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx),grip=vm.runInContext("gripMeter(db.rackets[0],db.overgripJobs[0])",ctx);
+ assert(string.includes('4.6 h used · 7.4 h remaining')&&string.includes('12.0 h expected'),'string gauge shows remaining hours against its target');
+ assert(grip.includes('12.7 h used · 3.3 h remaining')&&grip.includes('16.0 h expected'),'overgrip gauge shows remaining hours against its target');
+ A.db.entries[0].hours=12;A.db.entries[1].hours=16;
+ assert(vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx).includes('0.0 h remaining'),'string hours show zero remaining at the target');
+ assert(vm.runInContext("gripMeter(db.rackets[0],db.overgripJobs[0])",ctx).includes('0.0 h remaining'),'overgrip hours show zero remaining at the target');
+ A.db.entries[0].hours=13;A.db.entries[1].hours=20;
+ assert(vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx).includes('1.0 h exceeded'),'string hours show the amount beyond the target');
+ assert(vm.runInContext("gripMeter(db.rackets[0],db.overgripJobs[0])",ctx).includes('4.0 h exceeded'),'overgrip hours show the amount beyond the target');
+ delete A.db.stringJobs[0].targetHours;
+ string=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);assert(string.includes('Expectation not set')&&!string.includes('remaining'),'no string-hours remainder is invented without a target');
+ const age=vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:42})",ctx),expired=vm.runInContext("strAgeMeter({startDate:dateOffset(50),expectedAgeDays:42})",ctx);
+ assert(age.includes('4.9 weeks elapsed · 1.1 weeks remaining')&&age.includes('6.0 weeks expected'),'calendar remainder uses the actual number of days');
+ assert(expired.includes('1.1 weeks exceeded'),'calendar age shows the amount beyond the target');
+ assert(vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:28})",ctx).includes('0.9 weeks exceeded'),'calendar excess uses the unrounded number of days');
+ assert(vm.runInContext("strAgeMeter({startDate:dateOffset(42),expectedAgeDays:42})",ctx).includes('0.0 weeks remaining'),'calendar age shows zero remaining at the target');
 }
 {
  A.db={rackets:[],stringJobs:[],overgripJobs:[],entries:[],workouts:[],sessionMetrics:[],fatigue:[{level:2},{level:3}],settings:{}};

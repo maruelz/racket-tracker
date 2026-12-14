@@ -12,10 +12,10 @@ A personal, installable web app for tracking tennis and padel racket use, setups
 - Keep Play, Feel, and Look in collapsible sections of the same session form. Multi-racket time is recorded as ordered blocks, with repeated racket use supported.
 - Record session kinds, optional opponent levels, and physical intensity separately.
 - For tennis, record optional descriptive Feel ratings, per-aspect racket preferences, a match-choice verdict, and a per-racket Feel note. Look condition chips, notes, and photos are per racket.
-- Track expected played hours and calendar age in decimal weeks for current string jobs with separate progress bars.
-- Track overgrip changes and expected playable hours for both tennis and pádel, including wear from lent use.
+- Track expected playable hours and calendar age for current string jobs. Optionally mark expected undegraded hours and age on their gauges; use or age beyond each mark is striped.
+- Track overgrip changes and expected playable hours for both tennis and pádel, including wear from lent use. Equipment gauges show time remaining or exceeded against the estimate.
 - Pádel sessions support the same Play notes and Body fields as tennis; tennis-only Feel and Look fields are not shown.
-- Open Pain and Load directly from the single-row mode selector.
+- Open Pain and Load directly from the single-row mode selector, which stays visible while scrolling.
 - Compare active body parts on a shared pain trend chart, with daily peak ratings and selectable series. Dots are reports; dashed lines connect nearby reports, while longer gaps remain unconnected.
 - Compare daily activity, recorded fatigue dots, a fatigue line, a pain/soreness index, and an adjustable accumulated-load balance on one timeline. The exploratory pain index combines recent reports across body parts and is held briefly between reports; tap a day for its contributors. The fatigue line passes through daily recorded peaks and uses exploratory estimates on other days. Fatigue check-ins gradually correct the balance and can slowly adapt activity sensitivity; pain changes do not establish that load caused them.
 - Expand the fatigue and Other workout histories to review, edit, or copy individual records, or copy an entire history.
