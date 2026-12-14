@@ -16,7 +16,7 @@ A personal, installable web app for tracking tennis and padel racket use, setups
 - Track overgrip changes and expected playable hours for both tennis and pádel, including wear from lent use.
 - Pádel sessions support the same Play notes and Body fields as tennis; tennis-only Feel and Look fields are not shown.
 - Open Pain and Load directly from the single-row mode selector.
-- Compare daily activity, logged or estimated fatigue, and an adjustable accumulated-load balance on one timeline. Fatigue check-ins gradually correct the balance and can slowly adapt activity sensitivity; body ratings provide separate context.
+- Compare daily activity, recorded fatigue dots, a fatigue line, and an adjustable accumulated-load balance on one timeline. The line passes through the daily recorded peaks and uses continuous estimates on other days; these estimates are exploratory, not fatigue measurements. Fatigue check-ins gradually correct the balance and can slowly adapt activity sensitivity; body ratings provide separate context.
 - Expand the fatigue and Other workout histories to review, edit, or copy individual records, or copy an entire history.
 - Turn on **What if?** to plan multiple activities per day over the next 14 days and see their projected effect on the same timeline. Plans are separate from actual activity and expire after their planned end, or at midnight if untimed; log actual activity separately and delete its plan if needed to avoid temporary double-counting.
 - See provisional recovery cues when the displayed balance reaches the reference. These are exploratory planning cues, not injury predictions.

@@ -10,6 +10,11 @@ const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null
 ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,projectLoad,planRecords,planExpiry,loadSettings,recoveryCue,bodyTrend,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},set projection(v){projectionOn=v},CS,bindChartScrolls,today}',ctx);
 const A=ctx.api;
 {
+ const position=v=>vm.runInContext(`fatiguePosition(${v})`,ctx);
+ assert.deepStrictEqual([0,1.5,2.5,3.5,5].map(position),[1,2,3,4,4],'continuous fatigue positions use the feedback targets and cap at the scale endpoints');
+ assert(position(2.1)<position(2.2)&&position(2.2)<position(2.3),'small load changes produce small fatigue-position changes');
+}
+{
  const scenario=[{id:'p',date:'2026-12-13',kind:'other',minutes:60,intensity:1},{id:'q',date:'2026-12-14',kind:'tennis',minutes:60,intensity:2}];
  A.db={settings:{},whatIf:scenario,entries:[],workouts:[],rackets:[],sessionMetrics:[]};
  assert.strictEqual(A.dailyActivity().size,0,'scenario does not contribute to historical load');
@@ -61,12 +66,24 @@ const A=ctx.api;
   fatigue:[{id:'f',date:date(2),time:'10:00',level:3},{id:'g',date:date(2),time:'20:00',level:2}]};
  A.buildIx();A.loadView();const chart=A.CS['run-load'],index=d=>chart.dates.indexOf(d);
  assert.strictEqual(chart.fatigue[index(date(5))],null,'no estimate exists before the first recorded activity');
- assert.strictEqual(chart.fatigue[index(date(4))].logged,false,'an unlogged fatigue day has a model estimate');
- assert.strictEqual(chart.fatigue[index(date(2))].level,3,'recorded fatigue displays the daily peak');
- assert.strictEqual(chart.fatigue[index(date(2))].logged,true,'a recorded fatigue day is visually distinct');
+ assert.strictEqual(chart.fatigue[index(date(4))].loggedLevel,null,'an unlogged fatigue day has no recorded dot');
+ assert.strictEqual(chart.fatigue[index(date(2))].loggedLevel,3,'recorded fatigue displays the daily peak');
+ assert.strictEqual(chart.fatigue[index(date(2))].level,3,'the line passes exactly through the recorded daily peak');
  assert(chart.tip(index(date(2))).includes('fatigue peak Very tired · model check-in A bit tired'),'details distinguish peak from the model correction');
  assert(chart.tip(index(date(3))).includes('estimated fatigue'),'details label model estimates');
  assert(A.loadView().includes('data-fatigue-edit="f"')&&A.loadView().includes('data-fatigue-edit="g"'),'fatigue log entries remain editable');
+}
+{
+ const date=A.today();
+ A.db={settings:{parts:[]},rackets:[],stringJobs:[],overgripJobs:[],entries:[],sessionMetrics:[],workouts:[],whatIf:[],
+  fatigue:[{id:'f',date,time:'12:00',level:2}]};
+ A.projection=true;A.buildIx();A.loadView();let chart=A.CS['run-load'],f=chart.fatigue[chart.dates.indexOf(date)];
+ assert.strictEqual(f.level,2,'today uses the recorded rating rather than the model estimate');
+ assert.strictEqual(f.projectedLevel,2,'projection starts at the logged point when no plans change today');
+ A.db.whatIf.push({id:'p',date,kind:'other',minutes:60,intensity:2});A.loadView();chart=A.CS['run-load'];f=chart.fatigue[chart.dates.indexOf(date)];
+ assert.strictEqual(f.level,2,'a plan does not move the logged point');
+ assert(f.projectedLevel>2&&f.projectedLevel<=4,'today’s projected change starts at the logged point');
+ A.projection=false;
 }
 {
  const date=A.today();
@@ -213,15 +230,17 @@ const A=ctx.api;
 }
 {
  const id='load-color-test',el={dataset:{chart:id},style:{},clientWidth:280,scrollWidth:280,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};
- A.CS[id]={timeline:true,dates:['2026-01-01','2026-01-02','2026-01-03'],line:[3,4,null],reference:3.5,max:5,bmax:1,cues:[null,'balance',null],body:[false,false,false],segs:[[],[],[]],fatigue:[{level:1,logged:true},{level:4,logged:false},{level:2,logged:false,projected:true}],tip:()=>''};
+ A.CS[id]={timeline:true,dates:['2026-01-01','2026-01-02','2026-01-03'],line:[3,4,null],reference:3.5,max:5,bmax:1,cues:[null,'balance',null],body:[false,false,false],segs:[[],[],[]],fatigue:[{level:1,loggedLevel:1},{level:3.2,projectedLevel:3.4},{level:2.1,projected:true}],tip:()=>''};
  els.push(el);A.bindChartScrolls();els.pop();delete A.CS[id];
  assert(el.innerHTML.includes('stroke="var(--load-below)"')&&el.innerHTML.includes('stroke="var(--load-above)"'),'load changes color when it crosses the reference');
  assert(el.innerHTML.includes('fill="var(--load-above)"'),'recovery cues match the above-reference load color');
  assert(el.innerHTML.includes('y1=41')&&el.innerHTML.includes('stroke-dasharray="2 4"'),'the horizontal reference line is positioned at the reference value');
  assert(el.previousElementSibling.innerHTML.includes('>5.0</span>')&&el.previousElementSibling.innerHTML.includes('>0</span>'),'the load axis shows its ceiling and zero');
  assert(el.innerHTML.includes('fill="#16A34A" stroke="#16A34A"'),'logged fatigue uses a filled level-colored dot');
- assert(el.innerHTML.includes('stroke="#D63A2F" stroke-width=1.8  />'),'historical fatigue estimates remain connected by a solid colored line');
- assert(el.innerHTML.includes('stroke="#84CC16" stroke-width=1.8 stroke-dasharray="3 4"'),'future fatigue is dotted');
+ assert(/y1=174 .*y2=141 .*stroke="url\(#load-fatigue-gradient\)"/.test(el.innerHTML)&&el.innerHTML.includes('cy=174 r=3.5'),'the line and the logged dot share the same position');
+ assert(el.innerHTML.includes('stroke="url(#load-fatigue-gradient)" stroke-width=1.8  />'),'historical fatigue estimates use a solid gradient line');
+ assert(/y1=138 .*y2=157\.5 .*stroke-dasharray="3 4"/.test(el.innerHTML),'projected fatigue starts from the planned end-of-day position rather than the actual position');
+ assert(el.innerHTML.includes('stroke="url(#load-fatigue-gradient)" stroke-width=1.8 stroke-dasharray="3 4"'),'future fatigue is dotted');
  assert.strictEqual((el.innerHTML.match(/<circle /g)||[]).length,1,'only logged fatigue has a dot');
 }
 {
