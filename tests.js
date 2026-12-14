@@ -7,7 +7,7 @@ let sheetValues=null;
 const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
 const els=[];const doc={querySelector:()=>stub,querySelectorAll:q=>q==='[data-chart]'?els:[],addEventListener(){},createElement:()=>stub};
 const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null,setItem(){}},history:stub,addEventListener(){},navigator:{},console,setTimeout,clearTimeout,Date,Math,alert(){},confirm:()=>true};
-ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,projectLoad,planRecords,planExpiry,loadSettings,recoveryCue,bodyTrend,painChanges,painBurden,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},set projection(v){projectionOn=v},CS,bindChartScrolls,today}',ctx);
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,projectLoad,planRecords,planExpiry,loadSettings,recoveryCue,bodyTrend,painBurden,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,INFO,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},set projection(v){projectionOn=v},CS,bindChartScrolls,today}',ctx);
 const A=ctx.api;
 {
  const position=v=>vm.runInContext(`fatiguePosition(${v})`,ctx);
@@ -40,7 +40,8 @@ const A=ctx.api;
  assert(view.includes('toggleProjection()')&&view.includes('aria-pressed="false"'),'the timeline offers optional future modelling');
  assert.strictEqual(A.db.whatIf.length,5,'displaying the timeline preserves saved plans');
  assert(popup.includes('Tennis')&&popup.includes('data-plan-edit="a"')&&popup.includes('data-plan-delete="a"'),'the selected day exposes edit and delete');
- assert(view.includes('Activity and recovery')&&view.includes('Load settings')&&view.includes('Fatigue log'),'the timeline and fatigue log replace the Now card');
+ assert(view.includes('Insights')&&view.includes('Load settings')&&view.includes('Fatigue log'),'the timeline and fatigue log replace the Now card');
+ assert(A.INFO.load().includes('provisional')&&A.INFO.load().includes('held since the last report')&&A.INFO.load().includes('cutoffs 2, 6 and 12'),'the info panel explains the chart legend');
  assert(!view.includes('Fatigue episodes')&&!view.includes('Recovery time')&&!view.includes('Session reports'),'load omits the removed summary cards');
  const chart=A.CS['run-load'];assert(chart.timeline&&chart.dates.length===chart.fatigue.length);
  assert(chart.fatigue.every(x=>x===null),'no fatigue estimate is invented before any activity or check-in');
@@ -55,7 +56,7 @@ const A=ctx.api;
  assert(projected.projectionLine[todayIndex]>projected.line[todayIndex],'a pending plan for today changes only its end-of-day projection');
  assert(projected.projectionLine[nextIndex]>0&&projected.fatigue[nextIndex].projected,'future load and fatigue are modelled');
  assert(projected.segs[todayIndex].some(x=>x.planned),'planned activity is visually separated from actual bars');
- assert(projected.tip(todayIndex).includes('projected end-of-day'),'today details distinguish actual and projected load');
+ assert(projected.tip(todayIndex).includes(' · projected '),'today details distinguish actual and projected load');
  assert.strictEqual(A.dailyActivity().size,1,'plans never enter actual activity history');
  assert(A.dailyActivity().has(date(30)),'the separately recorded future activity is preserved');A.projection=false;
 }
@@ -69,7 +70,7 @@ const A=ctx.api;
  assert.strictEqual(chart.fatigue[index(date(4))].loggedLevel,null,'an unlogged fatigue day has no recorded dot');
  assert.strictEqual(chart.fatigue[index(date(2))].loggedLevel,3,'recorded fatigue displays the daily peak');
  assert.strictEqual(chart.fatigue[index(date(2))].level,3,'the line passes exactly through the recorded daily peak');
- assert(chart.tip(index(date(2))).includes('fatigue peak Very tired · model check-in A bit tired'),'details distinguish peak from the model correction');
+ assert(chart.tip(index(date(2))).includes('fatigue peak Very tired'),'details show the recorded fatigue peak');
  assert(chart.tip(index(date(3))).includes('estimated fatigue'),'details label model estimates');
  assert(A.loadView().includes('data-fatigue-edit="f"')&&A.loadView().includes('data-fatigue-edit="g"'),'fatigue log entries remain editable');
 }
@@ -90,7 +91,7 @@ const A=ctx.api;
  A.db={settings:{parts:[]},rackets:[],stringJobs:[],overgripJobs:[],entries:[],sessionMetrics:[],whatIf:[],
   workouts:[{id:'w',date,durationMinutes:60,intensity:2}],fatigue:[{id:'f',date,time:'13:41',level:4}]};
  A.buildIx();A.loadView();const chart=A.CS['run-load'],i=chart.dates.indexOf(date);
- assert(chart.tip(i).includes('untimed activity: order relative to check-in uncertain'),'day details disclose ambiguous ordering');
+ assert(!chart.tip(i).includes('untimed activity')&&chart.tip(i).includes('fatigue peak Exhausted'),'day details stay concise while retaining the fatigue peak');
 }
 {
  const date=n=>vm.runInContext(`dateOffset(${n})`,ctx);
@@ -99,25 +100,8 @@ const A=ctx.api;
   workouts:[{id:'w',date:date(1),durationMinutes:60,intensity:2,pain:{hip:5}}],
   sessionMetrics:[{date:date(0),pain:{shoulder:4}}]};
  A.buildIx();A.loadView();const chart=A.CS['run-load'],i=n=>chart.dates.indexOf(date(n));
- assert(chart.tip(i(3)).includes('Shoulder 0/10')&&chart.tip(i(2)).includes('Shoulder 2/10'),'lower pain remains in day details');
- assert(chart.tip(i(1)).includes('Hip 5/10')&&chart.tip(i(1)).includes('Shoulder 3/10'),'day details include all rated parts, including archived ones');
- assert(chart.tip(i(0)).includes('Shoulder 4/10'),'session pain contributes to day details');
-}
-{
- const parts=[{key:'shoulder',name:'Shoulder'},{key:'hip',name:'Hip',hidden:true}],obs=[
-  {date:'2026-01-01',body:{shoulder:0,hip:5}},{date:'2026-01-01',body:{shoulder:1}},
-  {date:'2026-01-04',body:{shoulder:4,hip:3}},{date:'2026-01-05',body:{shoulder:5}},
-  {date:'2026-01-20',body:{shoulder:1}},{date:'2026-01-21',body:{shoulder:4}}];
- const changes=A.painChanges(obs,parts,'2026-01-20');
- assert.strictEqual(changes.length,2,'only significant comparisons within fourteen days are shown');
- const shoulder=changes.find(c=>c.key==='shoulder'),hip=changes.find(c=>c.key==='hip');
- assert.strictEqual(shoulder.from,1,'same-day reports use the daily peak');
- assert.strictEqual(shoulder.value,4);assert.strictEqual(shoulder.fromDate,'2026-01-01');
- assert.strictEqual(hip.delta,-2,'improvements and archived parts remain visible');
- assert(!changes.some(c=>c.date==='2026-01-20'),'a gap longer than fourteen days is not compared');
- assert.strictEqual(A.painChanges(obs.slice(2,3),parts,'2026-01-20').length,0,'a single report is not compared to missing data');
- const boundary=A.painChanges([{date:'2026-01-01',body:{shoulder:0}},{date:'2026-01-15',body:{shoulder:3}}],parts,'2026-01-15');
- assert.strictEqual(boundary.length,1,'an explicit zero and a fourteen-day gap are comparable');
+ assert(chart.tip(i(3)).includes('pain/soreness index')&&!chart.tip(i(3)).includes('Shoulder'),'day details summarize pain without listing body parts');
+ assert(chart.tip(i(0)).includes('pain/soreness index')&&chart.tip(i(0)).includes('(worsening)'),'the pain index shows its direction of change');
 }
 {
  const dates=Array.from({length:20},(_,i)=>`2026-01-${String(i+1).padStart(2,'0')}`),parts=[{key:'s',name:'Shoulder'},{key:'e',name:'Elbow'}],obs=[
@@ -137,15 +121,15 @@ const A=ctx.api;
 {
  const date=n=>vm.runInContext(`dateOffset(${n})`,ctx);
  A.db={settings:{parts:[{key:'s',name:'Shoulder'},{key:'e',name:'Elbow'}]},rackets:[],stringJobs:[],overgripJobs:[],workouts:[],sessionMetrics:[],fatigue:[],whatIf:[],
-  entries:[{id:'p1',date:date(3),body:{s:1,e:6}},{id:'p2',date:date(0),body:{s:4,e:3}},{id:'p3',date:date(-1),body:{s:8}}]};
+  entries:[{id:'p1',date:date(3),body:{s:4,e:6}},{id:'p2',date:date(0),body:{s:0,e:0}},{id:'p3',date:date(-1),body:{s:8}}]};
  A.buildIx();A.projection=true;const view=A.loadView(),chart=A.CS['run-load'],i=chart.dates.indexOf(date(0));
  assert.strictEqual(chart.painBurden[i].contributors.length,2,'the index combines the reported parts');
  assert(chart.painBurden.slice(i+1).every(b=>b===null),'future pain is never projected');
- assert(!view.includes('All pain changes')&&!view.includes('Shoulder: 1 → 4')&&!view.includes('Elbow: 6 → 3'),'pain change history is not expanded below the chart');
- assert(view.includes('Accum. load:')&&view.includes('Fatigue: ● logged')&&view.includes('Pain: ')&&view.includes('Activity: '),'each chart legend identifies what it describes');
- assert(view.includes('width:7px;height:7px;background:'),'activity types use square bar keys');
- assert(chart.tip(i).includes('pain/soreness index')&&chart.tip(i).includes('Shoulder')&&chart.tip(i).includes('Elbow'),'day details explain the index contributors');
- assert(chart.tip(i).includes('Shoulder worsening 1 → 4')&&chart.tip(i).includes('Elbow improving 6 → 3'),'day details identify every change');
+ assert(!view.includes('All pain changes')&&!view.includes('Accum. load:')&&!view.includes('logged fatigue')&&!view.includes('held since last report'),'legend explanations are moved off the card');
+ assert(view.includes('Tennis · ')&&view.includes('Pádel · ')&&view.includes('Other'),'activity labels remain visible');
+ assert(view.includes('width:7px;height:7px;background:')&&view.includes('data-ro="run-load" hidden'),'activity keys stay square and details appear only after a date is tapped');
+ assert(chart.tip(chart.dates.indexOf(date(1))).includes('(stable)'),'held pain is described as stable between reports');
+ assert(chart.tip(i).includes('pain/soreness index (improving)')&&!chart.tip(i).includes('Shoulder')&&!chart.tip(i).includes('Elbow'),'day details summarize pain direction without listing contributors');
  A.projection=false;
 }
 {
@@ -178,7 +162,7 @@ const A=ctx.api;
  assert.strictEqual(chart.cues[i],null,'uncorrected activity reaching the reference does not create a cue');
  assert(chart.cues[j]?.projected,'projected load at or above the reference creates a projected cue');
  assert(chart.tip(i).includes('accumulated load 2.63'),'day details show two decimal places');
- assert(chart.tip(j).includes('projected recovery cue: accumulated load reached reference'));
+ assert(chart.tip(j).includes('projected load ')&&chart.tip(j).includes('(cue)'));
  A.projection=false;
 }
 {
@@ -279,6 +263,8 @@ const A=ctx.api;
  assert(el.innerHTML.includes('fill="var(--load-above)"'),'recovery cues match the above-reference load color');
  assert(el.innerHTML.includes('y1=41')&&el.innerHTML.includes('stroke-dasharray="2 4"'),'the horizontal reference line is positioned at the reference value');
  assert(el.previousElementSibling.innerHTML.includes('>5.0</span>')&&el.previousElementSibling.innerHTML.includes('>0</span>'),'the load axis shows its ceiling and zero');
+ assert(el.previousElementSibling.innerHTML.includes('>Load</span>')&&el.previousElementSibling.innerHTML.includes('>Fatig.</span>')&&el.previousElementSibling.innerHTML.includes('>Pain</span>')&&el.previousElementSibling.innerHTML.includes('>Act.</span>')&&el.previousElementSibling.innerHTML.includes('>Exh.</span>'),'each timeline lane is labeled within its narrow axis column');
+ assert(html.includes('.timeline .chart-frame{grid-template-columns:34px minmax(0,1fr)}'),'the timeline axis column is no wider than other chart axes');
  assert(el.innerHTML.includes('fill="#16A34A" stroke="#16A34A"'),'logged fatigue uses a filled level-colored dot');
  assert(/y1=174 .*y2=141 .*stroke="url\(#load-fatigue-gradient\)"/.test(el.innerHTML)&&el.innerHTML.includes('cy=174 r=3.5'),'the line and the logged dot share the same position');
  assert(el.innerHTML.includes('stroke="url(#load-fatigue-gradient)" stroke-width=1.8  />'),'historical fatigue estimates use a solid gradient line');
@@ -289,14 +275,17 @@ const A=ctx.api;
 {
  const id='pain-burden-test',el={dataset:{chart:id},style:{},clientWidth:280,scrollWidth:560,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};
  const dates=Array.from({length:28},(_,i)=>`2026-01-${String(i+1).padStart(2,'0')}`),burden=dates.map(()=>null);
- burden[19]={value:3,reported:true};burden[20]={value:5,reported:true};burden[21]={value:5,reported:false};
- burden[22]={value:2,reported:true,breakBefore:true};burden[23]={value:0,reported:true};
- A.CS[id]={timeline:true,dates,line:dates.map(()=>0),reference:3.5,max:5,bmax:1,cues:dates.map(()=>null),painBurden:burden,painMax:10,segs:dates.map(()=>[]),fatigue:dates.map(()=>null),tip:()=>''};
+ burden[19]={value:3,reported:true,contributors:[{mean:3}]};burden[20]={value:7.2,reported:true,contributors:[{mean:5}]};burden[21]={value:7.2,reported:false,contributors:[{mean:5}]};
+ burden[22]={value:2,reported:true,breakBefore:true,contributors:[{mean:2}]};burden[23]={value:0,reported:true,contributors:[{mean:0}]};
+ burden[24]={value:14.3,reported:true,contributors:Array.from({length:4},()=>({mean:3.575}))};
+ burden[25]={value:7.2,reported:true,contributors:Array.from({length:3},()=>({mean:2.4}))};
+ A.CS[id]={timeline:true,dates,line:dates.map(()=>0),reference:3.5,max:5,bmax:1,cues:dates.map(()=>null),painBurden:burden,painMax:20,segs:dates.map(()=>[]),fatigue:dates.map(()=>null),tip:()=>''};
  els.push(el);A.bindChartScrolls();els.pop();delete A.CS[id];
- assert(el.innerHTML.includes('fill="var(--pain-warning)" opacity=.14'),'consecutive reported days have a shaded area');
- assert(el.innerHTML.includes('stroke="var(--pain-warning)" stroke-width=1.8 stroke-dasharray="3 4"'),'held values use a dashed line');
+ assert(el.innerHTML.includes('fill="#f08a00" opacity=.14')&&el.innerHTML.includes('fill="#2e9e5b" opacity=.14'),'pain areas use severity colors that change with the index');
+ assert(el.innerHTML.includes('stroke="#d63a2f"')&&el.innerHTML.includes('stroke="#f08a00"'),'pain index 14.3 is red while 7.2 is orange on the doubled scale');
+ assert(el.innerHTML.includes('stroke="#f08a00" stroke-width=1.8 stroke-dasharray="3 4"'),'held values use a dashed line in the matching severity color');
  assert(!el.innerHTML.includes('data-pain-score=')&&!el.innerHTML.includes('<circle '),'individual ratings and zeroes are not plotted as markers');
- assert.strictEqual((el.innerHTML.match(/fill="var\(--pain-warning\)" opacity=.14/g)||[]).length,2,'a stale contributor breaks the area instead of connecting a false improvement');
+ assert.strictEqual((el.innerHTML.match(/fill="#(?:f08a00|2e9e5b|d63a2f)" opacity=.14/g)||[]).length,4,'a stale contributor breaks the area instead of connecting a false improvement');
  assert(el.previousElementSibling.innerHTML.includes('>Pain</span>')&&+el.innerHTML.match(/height=(\d+) viewBox/)[1]<370,'the index has a compact labelled lane');
 }
 {
@@ -578,7 +567,7 @@ console.log('OK: all-time chart geometry, history copying, racket dates and week
   assert(modes.includes('>Pain<')&&modes.includes('>Load<')&&!modes.includes('>Body<'),'Pain and Load replace Body in the main mode row');
  }
  const load=vm.runInContext("ht='L';mainList()",ctx);
- assert(load.includes('Activity and recovery'),'saved Load mode opens load charts directly');
+ assert(load.includes('Insights'),'saved Load mode opens load charts directly');
  vm.runInContext("ht='T'",ctx);
 }
 (async()=>{
