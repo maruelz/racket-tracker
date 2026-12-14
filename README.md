@@ -42,6 +42,8 @@ When changing the app shell or its assets, increment `CACHE_NAME` in `sw.js` so 
 
 - Live data is stored in IndexedDB in the browser, under the app's origin. It is not uploaded or synchronized.
 - Different browsers or site origins have separate data. Moving the app to a different URL does not move existing data.
+- Paths on the same origin share website-data controls: clearing `maruelz.github.io` can remove both Racket Tracker and Bean Log. Separate origins (different hosts) are needed to isolate them; changing a path or cache name is not sufficient.
+- Before moving to a different origin, export a backup with photos from the old app and save it outside browser storage. Open the new origin and import the backup; confirm the data and photos are present before removing anything at the old origin. Imports replace existing data.
 - In **Settings**, export a JSON backup with or without photos. Import replaces the current data, so export a backup before importing.
 - Thought entries and their related-record links are included in both backup formats.
 - Do not commit exported backups or personal photos to the repository.

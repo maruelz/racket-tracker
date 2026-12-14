@@ -7,7 +7,7 @@ let sheetValues=null;
 const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
 const els=[];const doc={querySelector:()=>stub,querySelectorAll:q=>q==='[data-chart]'?els:[],addEventListener(){},createElement:()=>stub};
 const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null,setItem(){}},history:stub,addEventListener(){},navigator:{},console,setTimeout,clearTimeout,Date,Math,alert(){},confirm:()=>true};
-ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,pick,norm,upgradeFatigueScale,fatigueEstimate,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},CS,bindChartScrolls,today}',ctx);
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,fatigueEstimate,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},CS,bindChartScrolls,today}',ctx);
 const A=ctx.api;
 {
  A.db={rackets:[{id:'r',name:'Pure',sport:'tennis'},{id:'r2',name:'Aero',sport:'tennis'}],
@@ -144,6 +144,21 @@ assert.match(A.today(),/^\d{4}-\d{2}-\d{2}$/);
 assert.strictEqual(A.FIT.find(x=>x.key==='confidence').question,'Does it feel stable enough to swing freely?','confidence prompt is concise and stability-linked');
 assert.strictEqual(JSON.stringify(A.blockHours([{racketId:'r',minutes:20},{racketId:'r2',minutes:30},{racketId:'r',minutes:15}])),JSON.stringify({r:20/60+15/60,r2:0.5}),'ordered repeated racket blocks aggregate by racket');
 assert.strictEqual(JSON.stringify(A.blockHours([{racketId:'r',minutes:0},{racketId:'r2',minutes:-1}])),JSON.stringify({}),'empty or invalid blocks do not add hours');
+assert.strictEqual(A.blockLimit([{minutes:30},{minutes:10},{minutes:0}],2,60),20,'remaining time limits new blocks');
+assert.strictEqual(A.blockLimit([{minutes:30},{minutes:10}],0,60),50,'an existing block can be adjusted without stealing other allocations');
+assert.strictEqual(A.blockLimit([{minutes:50},{minutes:30}],0,60),50,'an old overallocated block is not silently truncated');
+{
+ const realForm=ctx.form,previousParts=vm.runInContext('JJ.map(([key,name,color])=>({key,name,color}))',ctx);let save,remove,fields,label;
+ ctx.form=(title,fs,ok,del,delLabel)=>{fields=fs;save=ok;remove=del;label=delLabel};
+ A.db={settings:{parts:[{key:'active',name:'Elbow'},{key:'old',name:'Knee',hidden:true}]},entries:[],workouts:[{id:'w',pain:{active:3,old:6},durationMinutes:60}],fatigue:[]};
+ A.syncParts();
+ assert.strictEqual(JSON.stringify(A.updatePain({active:3,old:6},{active:''})),JSON.stringify({old:6}),'hidden ratings survive while a visible rating can be cleared');
+ const check={body:{active:3,old:6,stopped:true}};A.bodyF(check);save({active:'2',date:'2026-01-01',time:'',stopped:false,note:''});assert.strictEqual(JSON.stringify(check.body),JSON.stringify({active:2,old:6}),'editing a check-in preserves archived ratings and clears the stop');
+ A.workoutF('w');save({active:'',date:'2026-01-01',time:'',d:1,iv:'2',note:''});assert.strictEqual(JSON.stringify(A.db.workouts[0].pain),JSON.stringify({old:6}),'editing a workout retains archived ratings');
+ A.partF('active');assert.strictEqual(label,'Archive');remove();assert.strictEqual(A.db.settings.parts[0].hidden,true);
+ A.partF();assert.strictEqual(fields[0].suggest,'part');save({n:'Knee',n_suggestKey:'old'});assert.strictEqual(A.db.settings.parts[1].hidden,false);assert.strictEqual(A.db.settings.parts[1].key,'old','restoring keeps the historical identity');
+ A.db.settings.parts=previousParts;A.syncParts();ctx.form=realForm;
+}
 assert(A.fitDisplay({verdict:5}).includes('Earlier like scale: Loved'),'legacy verdict remains on the original scale');
 assert(A.fitDisplay({verdict:5,verdictVersion:1}).includes('Match choice: Golden'),'new verdict uses match-choice scale');
 A.db={rackets:[{id:'r',name:'Pure'},{id:'r2',name:'Aero'}],entries:[{sessionId:'new',racketId:'r',lookFlags:['breakage']},{sessionId:'new',racketId:'r2'}],sessionMetrics:[{sessionId:'new',sessionTypes:['Match','Drills'],opponentLevel:'mixed',blocks:[{racketId:'r',minutes:20},{racketId:'r2',minutes:30},{racketId:'r',minutes:15}],pref:{confidence:'r'},cmp:{spin:'r2'}}]};
