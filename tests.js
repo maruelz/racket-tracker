@@ -7,8 +7,102 @@ let sheetValues=null;
 const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
 const els=[];const doc={querySelector:()=>stub,querySelectorAll:q=>q==='[data-chart]'?els:[],addEventListener(){},createElement:()=>stub};
 const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null,setItem(){}},history:stub,addEventListener(){},navigator:{},console,setTimeout,clearTimeout,Date,Math,alert(){},confirm:()=>true};
-ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,fatigueEstimate,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},CS,bindChartScrolls,today}',ctx);
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,loadSettings,recoveryCue,bodyTrend,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},CS,bindChartScrolls,today}',ctx);
 const A=ctx.api;
+{
+ const scenario=[{id:'p',date:'2026-12-13',kind:'other',minutes:60,intensity:1},{id:'q',date:'2026-12-14',kind:'tennis',minutes:60,intensity:2}];
+ A.db={settings:{},whatIf:scenario,entries:[],workouts:[],rackets:[],sessionMetrics:[]};
+ assert.strictEqual(A.dailyActivity().size,0,'scenario does not contribute to historical load');
+ assert.strictEqual(JSON.parse(JSON.stringify(A.db)).whatIf.length,2,'scenario is included in the exported data object');
+ A.db.whatIf=[{id:'yesterday',date:'2026-12-13'},{id:'today',date:'2026-12-14'},{id:'future',date:'2026-12-15'}];
+ assert.strictEqual(A.prunePastWhatIf('2026-12-14'),true,'past scenario entries are removed after the date advances');
+ assert.deepStrictEqual(Array.from(A.db.whatIf,x=>x.id),['today','future'],'today and future entries remain');
+ assert.strictEqual(A.prunePastWhatIf('2026-12-14'),false,'a second cleanup makes no changes');
+ assert.strictEqual(A.dailyActivity().size,0,'automatic scenario cleanup never changes actual history');
+}
+{
+ const date=n=>vm.runInContext(`dateOffset(${-n})`,ctx);
+ A.db={settings:{parts:[]},rackets:[],stringJobs:[],overgripJobs:[],entries:[],workouts:[],sessionMetrics:[],fatigue:[],whatIf:[
+  {id:'a',date:date(0),kind:'tennis',minutes:60,intensity:2},{id:'b',date:date(6),kind:'other',minutes:30,intensity:1},{id:'c',date:date(7),kind:'padel',minutes:90,intensity:2}]};
+ A.buildIx();const view=A.loadView(),popup=A.whatIfView();
+ assert(!view.includes('openWhatIf()')&&!view.includes('Clear what-if'),'the unfinished what-if UI is hidden');
+ assert.strictEqual(A.db.whatIf.length,3,'hiding the planner preserves its saved entries');
+ assert(!popup.includes('No activity planned'),'the scenario list omits empty days');
+ assert(popup.includes('not included in load advice'),'saved what-if entries do not imply a forecast');
+ assert(view.includes('Activity and recovery')&&view.includes('Load settings')&&view.includes('Fatigue log'),'the timeline and fatigue log replace the Now card');
+ assert(!view.includes('Fatigue episodes')&&!view.includes('Recovery time'),'separate episodes and recovery cards are consolidated');
+ const chart=A.CS['run-load'];assert(chart.timeline&&chart.dates.length===chart.fatigue.length);
+ assert(chart.fatigue.every(x=>x===null),'no fatigue estimate is invented before any activity or check-in');
+}
+{
+ const date=n=>vm.runInContext(`dateOffset(${n})`,ctx);
+ A.db={settings:{parts:[]},rackets:[],stringJobs:[],overgripJobs:[],entries:[],sessionMetrics:[],whatIf:[],
+  workouts:[{id:'w',date:date(4),durationMinutes:60,intensity:2}],
+  fatigue:[{id:'f',date:date(2),time:'10:00',level:3},{id:'g',date:date(2),time:'20:00',level:2}]};
+ A.buildIx();A.loadView();const chart=A.CS['run-load'],index=d=>chart.dates.indexOf(d);
+ assert.strictEqual(chart.fatigue[index(date(5))],null,'no estimate exists before the first recorded activity');
+ assert.strictEqual(chart.fatigue[index(date(4))].logged,false,'an unlogged fatigue day has a model estimate');
+ assert.strictEqual(chart.fatigue[index(date(2))].level,3,'recorded fatigue displays the daily peak');
+ assert.strictEqual(chart.fatigue[index(date(2))].logged,true,'a recorded fatigue day is visually distinct');
+ assert(chart.tip(index(date(2))).includes('fatigue peak Very tired · latest A bit tired'),'details distinguish peak from the latest correction');
+ assert(chart.tip(index(date(3))).includes('estimated fatigue'),'details label model estimates');
+ assert(A.loadView().includes('data-fatigue-edit="f"')&&A.loadView().includes('data-fatigue-edit="g"'),'fatigue log entries remain editable');
+}
+{
+ const dates=Array.from({length:12},(_,i)=>`2026-01-${String(i+1).padStart(2,'0')}`),s={sensitivity:1,retention:.75,reference:3.5,auto:false};
+ const activity=(date,minutes=60,time='10:00')=>({id:date,date,time,minutes,intensity:2});
+ const replay=(activities,fatigue=[],settings=s,observations=[],parts=[],stops=new Set())=>A.adaptiveLoad(dates,activities,fatigue,observations,parts,stops,settings);
+ const plain=replay([activity(dates[0])]);
+ assert.strictEqual(plain[0].balance,1);assert.strictEqual(plain[1].balance,.75);assert.strictEqual(plain[2].balance,.5625,'rest decays instead of resetting');
+ const tuned=replay([activity(dates[0])],[],{...s,sensitivity:.5,retention:.6});
+ assert.strictEqual(tuned[0].balance,.5);assert.strictEqual(tuned[1].balance,.3,'settings control both rise and recovery');
+ const before=replay([activity(dates[0],60,'15:00')],[{date:dates[0],time:'10:00',level:1}]);
+ const after=replay([activity(dates[0],60,'15:00')],[{date:dates[0],time:'18:00',level:1}]);
+ assert.strictEqual(before[0].balance,1,'an earlier check-in cannot correct a later activity');
+ assert.strictEqual(after[0].balance,.75,'a later fresh check-in moves the balance down gradually');
+ const untimed=replay([activity(dates[0],60,null)],[{date:dates[0],sessionId:dates[0],level:1}]);
+ assert.strictEqual(untimed[0].balance,1,'a session-start check-in precedes its untimed session');
+ assert.strictEqual(after[0].raw,1,'the independent activity signal remains available');
+ const tired=replay([],[{date:dates[0],time:'12:00',level:4}]);
+ assert.strictEqual(tired[0].balance,.875,'high fatigue nudges the balance up even without activity');
+ const changed=replay([activity(dates[0]),activity(dates[5],180)],[{date:dates[5],level:4}]);
+ assert.strictEqual(changed[0].balance,plain[0].balance,'later records do not affect earlier balances');
+ const auto={...s,auto:true},hard=dates.slice(0,3).map(d=>activity(d,180)),fresh=dates.slice(0,3).map(d=>({date:d,time:'20:00',level:1}));
+ const trained=replay(hard,fresh,auto);
+ assert(Math.abs(trained[2].sensitivity-.95)<1e-10,'three consistent lower reports reduce sensitivity');
+ assert.strictEqual(trained[11].sensitivity,trained[2].sensitivity,'the same feedback cannot be reused without new check-ins');
+ const blocked=replay(hard,fresh,auto,[],[],new Set([dates[1]]));
+ assert.strictEqual(blocked[2].sensitivity,1,'a recent stop blocks a sensitivity reduction');
+ const parts=[{key:'hip',name:'Hip'}],obs=[{date:dates[0],body:{hip:1}},{date:dates[1],body:{hip:4}}];
+ assert.strictEqual(replay(hard,fresh,auto,obs,parts)[2].sensitivity,1,'a worsening body rating blocks a sensitivity reduction');
+ assert.strictEqual(replay(hard,fresh,auto,[{date:dates[1],body:{hip:6}}],parts)[2].sensitivity,1,'a high body rating blocks a sensitivity reduction without needing a baseline');
+ assert.strictEqual(A.bodyTrend(obs,parts,dates[2]).name,'Hip');
+ assert.strictEqual(A.bodyTrend(obs.slice(1),parts,dates[2]),null,'a missing earlier rating is not treated as zero');
+ const light=dates.slice(0,3).map(d=>activity(d,6)),exhausted=dates.slice(0,3).map(d=>({date:d,time:'20:00',level:4}));
+ assert(Math.abs(replay(light,exhausted,auto)[2].sensitivity-1.05)<1e-10,'repeated higher reports increase sensitivity');
+ const sameDay=[1,2,3].map((n)=>({date:dates[0],time:`${17+n}:00`,level:1}));
+ assert.strictEqual(replay(hard,sameDay,auto)[2].sensitivity,1,'multiple check-ins on one day are not independent feedback');
+ assert.strictEqual(A.recoveryCue({balance:1,raw:4},3.5),'activity','activity-only accumulation can trigger the visual cue');
+ assert.strictEqual(A.recoveryCue({balance:3.5,raw:1},3.5),'balance','the displayed balance can trigger the visual cue');
+ assert.strictEqual(A.recoveryCue({balance:1,raw:2.9},3.5),null,'the removed early warning does not create a second threshold');
+}
+{
+ const realForm=ctx.form;let save;ctx.form=(title,fields,ok)=>{save=ok};
+ A.db={settings:{}};A.loadModelSettings();
+ assert.strictEqual(save({sensitivity:0,retention:.75,reference:3.5,auto:true}),false,'invalid settings cannot be saved');
+ assert.strictEqual(A.db.settings.loadModel,undefined);
+ save({sensitivity:.8,retention:.6,reference:4,auto:false});
+ assert.strictEqual(JSON.stringify(A.loadSettings()),JSON.stringify({sensitivity:.8,retention:.6,reference:4,auto:false}),'settings persist in the existing backup data');
+ ctx.form=realForm;
+}
+{
+ const id='load-color-test',el={dataset:{chart:id},style:{},clientWidth:280,scrollWidth:280,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};
+ A.CS[id]={timeline:true,dates:['2026-01-01','2026-01-02'],line:[3,4],reference:3.5,max:5,bmax:1,cues:[null,'balance'],body:[false,false],segs:[[],[]],fatigue:[{level:1,logged:true},{level:4,logged:false}],tip:()=>''};
+ els.push(el);A.bindChartScrolls();els.pop();delete A.CS[id];
+ assert(el.innerHTML.includes('stroke="#38B2AC"')&&el.innerHTML.includes('stroke="#F59E0B"'),'load changes color when it crosses the reference');
+ assert(el.innerHTML.includes('fill="#16A34A" stroke="#16A34A"'),'logged fatigue uses a filled level-colored dot');
+ assert(el.innerHTML.includes('fill="var(--s)" stroke="#D63A2F"'),'estimated fatigue uses a hollow level-colored dot');
+}
 {
  A.db={rackets:[{id:'r',name:'Pure',sport:'tennis'},{id:'r2',name:'Aero',sport:'tennis'}],
   stringJobs:[{id:'sj',racketId:'r',startDate:'2026-11-01',name:'Thicker gauge'}],overgripJobs:[{id:'og',racketId:'r2',startDate:'2026-11-02',model:'Tacky'}],
@@ -109,7 +203,6 @@ const A=ctx.api;
  A.db={fatigue:[{level:2},{level:3,stopped:true}],fatV:2};A.upgradeFatigueScale();
  assert.deepStrictEqual(Array.from(A.db.fatigue,f=>f.level),[2,4],'version 2 A bit tired remains distinct from Exhausted');
  assert.strictEqual(A.db.fatV,3);
- assert.strictEqual(JSON.stringify([1.74,1.75,2.625,3.5].map(x=>A.fatigueEstimate(x,{amber:1.75,red:3.5}))),JSON.stringify([1,2,3,4]),'model estimates follow all four ordered levels');
 }
 {
  A.db={entries:[{date:'2026-01-01',body:{stopped:true}},{date:'2026-01-02',body:{stopped:false}}],fatigue:[{date:'2026-01-01',stopped:true},{date:'2026-01-03',stopped:true}]};
@@ -264,7 +357,7 @@ console.log('OK: all-time chart geometry, history copying, racket dates and week
   assert(modes.includes('>Pain<')&&modes.includes('>Load<')&&!modes.includes('>Body<'),'Pain and Load replace Body in the main mode row');
  }
  const load=vm.runInContext("ht='L';mainList()",ctx);
- assert(load.includes('Load and fatigue'),'saved Load mode opens load charts directly');
+ assert(load.includes('Activity and recovery'),'saved Load mode opens load charts directly');
  vm.runInContext("ht='T'",ctx);
 }
 (async()=>{
