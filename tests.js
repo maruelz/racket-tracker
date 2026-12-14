@@ -7,7 +7,7 @@ let sheetValues=null;
 const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
 const els=[];const doc={querySelector:()=>stub,querySelectorAll:q=>q==='[data-chart]'?els:[],addEventListener(){},createElement:()=>stub};
 const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null,setItem(){}},history:stub,addEventListener(){},navigator:{},console,setTimeout,clearTimeout,Date,Math,alert(){},confirm:()=>true};
-ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,loadSettings,recoveryCue,bodyTrend,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},CS,bindChartScrolls,today}',ctx);
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,loadSettings,recoveryCue,bodyTrend,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},CS,bindChartScrolls,today}',ctx);
 const A=ctx.api;
 {
  const scenario=[{id:'p',date:'2026-12-13',kind:'other',minutes:60,intensity:1},{id:'q',date:'2026-12-14',kind:'tennis',minutes:60,intensity:2}];
@@ -30,7 +30,7 @@ const A=ctx.api;
  assert(!popup.includes('No activity planned'),'the scenario list omits empty days');
  assert(popup.includes('not included in load advice'),'saved what-if entries do not imply a forecast');
  assert(view.includes('Activity and recovery')&&view.includes('Load settings')&&view.includes('Fatigue log'),'the timeline and fatigue log replace the Now card');
- assert(!view.includes('Fatigue episodes')&&!view.includes('Recovery time'),'separate episodes and recovery cards are consolidated');
+ assert(!view.includes('Fatigue episodes')&&!view.includes('Recovery time')&&!view.includes('Session reports'),'load omits the removed summary cards');
  const chart=A.CS['run-load'];assert(chart.timeline&&chart.dates.length===chart.fatigue.length);
  assert(chart.fatigue.every(x=>x===null),'no fatigue estimate is invented before any activity or check-in');
 }
@@ -47,6 +47,25 @@ const A=ctx.api;
  assert(chart.tip(index(date(2))).includes('fatigue peak Very tired · latest A bit tired'),'details distinguish peak from the latest correction');
  assert(chart.tip(index(date(3))).includes('estimated fatigue'),'details label model estimates');
  assert(A.loadView().includes('data-fatigue-edit="f"')&&A.loadView().includes('data-fatigue-edit="g"'),'fatigue log entries remain editable');
+}
+{
+ const date=n=>vm.runInContext(`dateOffset(${n})`,ctx);
+ A.db={settings:{parts:[]},rackets:[],stringJobs:[],overgripJobs:[],entries:[],sessionMetrics:[],whatIf:[],
+  fatigue:Array.from({length:13},(_,i)=>({id:'f'+i,date:date(i),time:i?'':'12:00',level:2,stopped:!i,tipDate:i?'':date(1),tipTime:i?'':'09:00',note:i?'':'<fatigue>'})),
+  workouts:Array.from({length:13},(_,i)=>({id:'w'+i,date:date(i),time:i?'':'13:00',durationMinutes:60,intensity:2,pain:i?{}:{elbow:0},note:i?'':'<workout>'}))};
+ A.buildIx();const view=A.loadView();
+ assert(view.includes('<summary class=history-heading><b>Fatigue log</b>')&&view.includes('<summary class=history-heading><b>Other workouts</b>'),'both sections use session history headings');
+ assert(view.includes("copyLoadHistory('fatigue')")&&view.includes("copyLoadHistory('workout')")&&view.includes('13 records'),'each history has copy all and a record count');
+ assert(view.includes('data-fatigue-edit="f12"')&&view.includes('data-fatigue-copy="f12"'),'older fatigue remains editable and copyable');
+ assert(view.indexOf('data-fatigue-edit="f0"')<view.indexOf('data-fatigue-edit="f1"')&&view.indexOf('data-workout-edit="w0"')<view.indexOf('data-workout-edit="w1"'),'newest records come first');
+ assert(view.includes('data-workout-edit="w12"')&&view.includes('data-workout-copy="w12"'),'older workouts remain accessible and copyable');
+ assert(view.includes('&lt;fatigue&gt;')&&view.includes('&lt;workout&gt;'),'notes are escaped');
+ const fatigue=A.loadRecordText('fatigue',A.db.fatigue[0]),workout=A.loadRecordText('workout',A.db.workouts[0]);
+ assert(fatigue.includes('12:00')&&fatigue.includes('Stopped/skipped: Yes')&&fatigue.includes('09:00')&&fatigue.includes('Note: <fatigue>'),'fatigue copy includes all recorded details');
+ assert(workout.includes('13:00')&&workout.includes('Pain: Elbow 0/10')&&workout.includes('Note: <workout>'),'workout copy includes all recorded details');
+ assert(A.loadHistoryText('workout').includes(A.loadRecordText('workout',A.db.workouts[12])),'copy all includes older workouts');
+ A.db.fatigue=[];A.db.workouts=[];A.buildIx();const empty=A.loadView();
+ assert(empty.includes('0 records')&&empty.includes('No fatigue logged.')&&empty.includes('No Other workouts logged yet.')&&(empty.match(/disabled>Copy all/g)||[]).length===2,'empty histories disable copy all');
 }
 {
  const dates=Array.from({length:12},(_,i)=>`2026-01-${String(i+1).padStart(2,'0')}`),s={sensitivity:1,retention:.75,reference:3.5,auto:false};
@@ -127,7 +146,7 @@ const A=ctx.api;
  A.db={rackets:[{id:'r',name:'Pure',sport:'tennis'},{id:'r2',name:'Aero',sport:'tennis'},{id:'p',name:'Padel frame',sport:'padel'}],
   entries:[{id:'t1',sessionId:'T1',racketId:'r',date:'2026-11-20',time:'10:00',hours:1/3,intensity:2,note:'Long rally',fit:{spin:5},feelNote:'Easy spin'},
    {id:'t2',sessionId:'T1',racketId:'r2',date:'2026-11-20',time:'10:00',hours:.5,lookFlags:['breakage'],lookNote:'Main snapped'},
-   {id:'p1',sessionId:'P1',racketId:'p',date:'2026-11-21',hours:1}],sessionMetrics:[{sessionId:'T1',sessionTypes:['Match'],opponentLevels:['above'],blocks:[{racketId:'r',minutes:20},{racketId:'r2',minutes:30}],brainFog:1,pain:{elbow:3},overheads:2,pref:{spin:'r2'}}],
+   {id:'p1',sessionId:'P1',racketId:'p',date:'2026-11-21',hours:1}],sessionMetrics:[{sessionId:'T1',sessionTypes:['Match'],opponentLevels:['above'],blocks:[{racketId:'r',minutes:20},{racketId:'r2',minutes:30}],brainFog:1,onsetMinutes:35,pain:{elbow:3},overheads:2,pref:{spin:'r2'}}],
   fatigue:[{id:'f1',sessionId:'T1',level:2}],stringJobs:[],overgripJobs:[],workouts:[],settings:{parts:[{key:'elbow',name:'Elbow'}]}};
  const tennis=A.sessionGroups('tennis'),padel=A.sessionGroups('padel'),html=A.sessionHistory('tennis'),text=A.sessionCopyText('T1');
  assert.strictEqual(tennis.length,1,'multi-racket tennis session is grouped into one history item');
@@ -140,6 +159,7 @@ const A=ctx.api;
  assert(text.includes('Feel: Free spin Max')&&text.includes('Feel note: Easy spin')&&text.includes('String-bed condition: Breakage'),'copy includes per-racket Feel and Look details');
  assert(!text.includes('Pop 👎'),'unset racket ratings are not copied as dislikes');
  assert(text.includes('Session note: Long rally')&&text.includes('Body at start: A bit tired')&&text.includes('Peak pain: Elbow 3/10'),'copy includes shared notes and body metrics');
+ assert(html.includes('Brain fog:</b> Some')&&html.includes('Brain fog onset:</b> 35 min')&&html.includes('Overheads:</b>'),'individual report details remain in session history');
  assert(!A.sessionHistory('padel').includes('Long rally'),'padel history does not show tennis content');
 }
 {
@@ -386,6 +406,27 @@ console.log('OK: all-time chart geometry, history copying, racket dates and week
   assert(A.wkBlock(A.db.rackets.find(r=>r.id==='p')).includes('equipment use'));
   const overview=A.racketOverview(A.db.rackets.find(r=>r.id==='p'),A.db.entries.filter(e=>e.racketId==='p'));
   assert(overview.includes('Tacky padel')&&overview.includes('8.0 h expected'),'padel overview displays the overgrip wear bar and expectation');
+  for(const metric of [{brainFog:0},{onsetMinutes:20},{brainFog:1,onsetMinutes:35}]){
+   const old={id:'old',sessionId:'legacy',racketId:'r',date:A.today(),hours:null};
+   A.db={settings:{parts:[]},rackets:[{id:'r',name:'Racket',sport:'tennis'}],entries:[old],sessionMetrics:[{sessionId:'legacy',...metric}],fatigue:[],workouts:[],stringJobs:[],overgripJobs:[]};
+   A.syncParts();A.sessF('r',old);
+   const formHtml=fields.find(f=>f.t==='html').h;
+   assert(!/brain fog|brainfog|onset after start/i.test(formHtml),'legacy metrics are not shown in the session form');
+   sheetValues={};await onSave({date:A.today(),time:''});sheetValues=null;
+   const saved=A.db.sessionMetrics.find(m=>m.sessionId==='legacy');
+   for(const [key,value] of Object.entries(metric))assert.strictEqual(saved?.[key],value,'editing preserves '+key);
+   assert(A.db.entries.some(e=>e.sessionId==='legacy'),'a legacy-only session remains in history');
+   if(metric.brainFog!=null)assert(A.sessionHistory('tennis').includes('Brain fog:</b>'),'recorded brain fog remains visible in history');
+  }
+  A.sessF('r');assert(!/brain fog|brainfog|onset after start/i.test(fields.find(f=>f.t==='html').h),'new sessions do not offer brain fog fields');
+  A.db.fatigue=[{id:'one',date:A.today(),level:1,note:'First'},{id:'two',date:A.today(),level:2,note:'Second'}];
+  A.db.workouts=[{id:'workout',date:A.today(),durationMinutes:60,intensity:2,note:'Workout note'}];
+  let copied;ctx.navigator.clipboard={writeText:async text=>{copied=text}};
+  await A.copyLoadRecord('fatigue','one');assert(copied.includes('Note: First')&&!copied.includes('Note: Second'),'copy one writes only the selected fatigue record');
+  await A.copyLoadHistory('fatigue');assert(copied.includes('Note: First')&&copied.includes('Note: Second'),'copy all writes every fatigue record');
+  await A.copyLoadRecord('workout','workout');assert(copied.includes('Note: Workout note'),'copy one writes the selected workout');
+  await A.copyLoadHistory('workout');assert(copied.includes('Note: Workout note'),'copy all writes the workout history');
+  delete ctx.navigator.clipboard;
   console.log('OK: range position, mode navigation, sport card order, padel note editing and overgrip wear');
  }finally{sheetValues=null;ctx.form=realForm}
 })().catch(error=>{console.error(error);process.exitCode=1});

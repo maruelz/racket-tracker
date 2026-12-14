@@ -8,7 +8,7 @@ Equipment attribution (`stringJobId` / `overgripJobId` on sessions and check-ins
 Job end dates are derived from the next job's start. `fixedEnd` keeps a user-entered end date from "Add past strings/overgrip"; `auto` marks derived end dates so deleting the newest job makes the previous one current again.
 
 ## Session metrics
-`brainFog`: `null` not recorded, `0` None, `1` Some, `2` Significant. `onsetMinutes`: optional non-negative integer. Legacy value `3` is converted to `2` **on backup import only**. Workload shows the median onset with n.
+Legacy `brainFog`: `null` not recorded, `0` None, `1` Some, `2` Significant. `onsetMinutes`: optional non-negative integer. The session form no longer records these fields; existing values remain in session history and are preserved when editing. Legacy value `3` is converted to `2` **on backup import only**.
 
 ## Charts
 One engine draws every chart with real column geometry: 7d/14d/4w show exactly 7/14/28 columns, the y-axis is a fixed column, dates are labelled at an adaptive stride. Range is stored in localStorage `rt_chart_prefs` (`days` only) per range group (e.g. `tennis` controls both the activity and cumulative charts). Scroll position is held in memory (distance from the newest edge), not saved. Daily bars stack that day's sessions in time order; the scale is sport-wide (busiest day, rounded up to 0.5 h, minimum 2 h). Tennis/Pádel totals count a session once even when split across rackets. Tap a day to read its values.
@@ -16,6 +16,9 @@ Racket Overview overlays string setups as coloured lines (hours played shown) wi
 
 ## Safety
 Import keeps the previous data under `kv` key `prev`. Storage write failures now alert instead of hanging. Racket removal requires typing HIDE or DELETE.
+
+## Historical additions
+The following version notes describe earlier behavior and may be superseded by the current descriptions above.
 
 ## v14 additions
 **Body check-ins** are point-in-time records (`date`, optional `time`, optional pain 0–10 per joint, optional overhead `load`, `note`, and `body.stopped` when pain stopped or skipped play). They are no longer linked to a racket or session. Existing check-ins that were saved once per racket (shared `checkId`) are merged into one record; the old racket ids, session reference and timing are kept under `legacy` so a retrospective analysis stays possible. Racket-level pain comparison was removed.
