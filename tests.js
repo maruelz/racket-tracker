@@ -530,7 +530,7 @@ console.log('OK: logic asserts passed;',ids.length,'charts built and drawn witho
  // Exercise every chart in All and a finite range, including the shared cumulative range.
  els.length=0;
  for(const [id,s] of Object.entries(A.CS)){
-  vm.runInContext(`chartPrefs[grp(${JSON.stringify(id)})]={days:9999}`,ctx);
+  vm.runInContext(`rangePref(${JSON.stringify(id)}).days=9999`,ctx);
   els.push({dataset:{chart:id},style:{},clientWidth:283,scrollWidth:6000,scrollLeft:10,innerHTML:'',previousElementSibling:{style:{},innerHTML:''}});
  }
  A.bindChartScrolls();
@@ -558,6 +558,28 @@ console.log('OK: all-time chart geometry, history copying, racket dates and week
  assert.strictEqual(position.top,1234,'range changes restore the vertical page position');
  assert.deepStrictEqual(details.map(e=>e.open),[true,false,true],'range changes keep expanded session histories');
  assert.strictEqual(main.style.minHeight,'','temporary layout protection is removed after rendering');
+ const savedPrefs=vm.runInContext('JSON.stringify(chartPrefs)',ctx),realSetItem=ctx.localStorage.setItem;let stored;
+ ctx.localStorage.setItem=(key,value)=>{if(key==='rt_chart_prefs')stored=value};
+ vm.runInContext("SC['tennis']=1;SC['tennis-cumulative']=2;SC['racket-home-r']=3;SC['padel']=4;setRange('racket-home-r',28)",ctx);
+ for(const id of ['racket-home-r','racket-home-r2','usage','tennis','tennis-cumulative'])assert.strictEqual(vm.runInContext(`D(${JSON.stringify(id)})`,ctx),28,id+' follows the tennis selection');
+ assert.strictEqual(vm.runInContext("SC['tennis']===undefined&&SC['tennis-cumulative']===undefined&&SC['racket-home-r']===undefined&&SC['padel']===4",ctx),true,'changing a range clears only that mode’s chart scroll positions');
+ assert.strictEqual(JSON.parse(stored)['mode-tennis'].days,28,'the shared range is persisted');
+ vm.runInContext("setRange('pain-elbow',7);setRange('usage-padel',14)",ctx);
+ for(const id of ['pain-trends','pain-elbow','pain-shoulderL'])assert.strictEqual(vm.runInContext(`D(${JSON.stringify(id)})`,ctx),7,id+' follows the pain selection');
+ for(const id of ['padel','padel-cumulative','racket-home-p','usage-padel'])assert.strictEqual(vm.runInContext(`D(${JSON.stringify(id)})`,ctx),14,id+' follows the padel selection');
+ assert.strictEqual(vm.runInContext("D('tennis')",ctx),28,'other modes retain their selections');
+ assert.strictEqual(vm.runInContext("D('racket-p')",ctx),7,'racket detail remains independent');
+ vm.runInContext(`chartPrefs=JSON.parse(${JSON.stringify(stored)})`,ctx);
+ assert.strictEqual(vm.runInContext("D('racket-home-r')",ctx),28,'the shared selection survives reloading preferences');
+ const tennisPage=vm.runInContext("ht='T';mainList()",ctx);
+ for(const id of ['racket-home-r','racket-home-r2','usage','tennis']){
+  const controls=tennisPage.match(new RegExp(`data-range="${id}"[\\s\\S]*?<\\/div>`))[0];
+  assert(controls.includes(`class="chip on" style="padding:5px 6px" onclick="event.stopPropagation();setRange('${id}',28)">4w`),'the active selector renders on '+id);
+ }
+ A.db.rackets.push({id:'new-racket',name:'New',sport:'tennis'});
+ assert.strictEqual(vm.runInContext("D('racket-home-new-racket')",ctx),28,'new racket charts inherit their sport range');
+ A.db.rackets.pop();
+ vm.runInContext(`chartPrefs=${savedPrefs}`,ctx);ctx.localStorage.setItem=realSetItem;
  ctx.render=realRender;doc.querySelector=realQuery;
  A.db.rackets.push({id:'p2',name:'Padel spare',sport:'padel'});A.buildIx();
  for(const [tab,sp] of [['T','tennis'],['P','pádel']]){

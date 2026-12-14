@@ -21,8 +21,8 @@ A personal, installable web app for tracking tennis and padel racket use, setups
 - Expand the fatigue and Other workout histories to review, edit, or copy individual records, or copy an entire history.
 - Turn on **What if?** to plan multiple activities per day over the next 14 days and see their projected effect on the same timeline. Plans are separate from actual activity and expire after their planned end, or at midnight if untimed; log actual activity separately and delete its plan if needed to avoid temporary double-counting.
 - See provisional recovery cues when the displayed balance reaches the reference. These are exploratory planning cues, not injury predictions.
-- In each sport, browse rackets, racket time split (when there are multiple rackets), all activity, then session history. Sport activity and time split default to All.
-- All chart ranges fit their complete timeline without horizontal scrolling; finite ranges retain historical scrolling. Each racket's All timeline begins at its acquisition/addition date, or earlier recorded use/setup if present. Independently scaled All timelines need not have the same calendar span; select the same finite range for date-aligned comparisons.
+- In each sport, browse rackets, racket time split (when there are multiple rackets), all activity, then session history. Sport home charts default to All.
+- Changing a range synchronizes charts within that mode; Tennis, Pádel, and Pain keep separate selections. All timelines fit without horizontal scrolling; finite ranges retain historical scrolling. Each racket's All timeline begins at its acquisition/addition date, or earlier recorded use/setup if present, so All timelines need not have the same calendar span.
 - Keep arm/body check-ins separate from sessions, with optional play-session and racket attribution.
 - Review racket and setup history, Feel summaries, and free-power/firmness trends.
 - Use the app offline after the static shell has been loaded; session data stays in browser storage.
