@@ -298,6 +298,30 @@ const A=ctx.api;
  assert(el.previousElementSibling.innerHTML.includes('>Pain</span>')&&+el.innerHTML.match(/height=(\d+) viewBox/)[1]<370,'the index has a compact labelled lane');
 }
 {
+ const date=n=>vm.runInContext(`dateOffset(${n})`,ctx),previousParts=vm.runInContext('JJ.map(([key,name,color])=>({key,name,color}))',ctx);
+ A.db={settings:{parts:[{key:'s',name:'Shoulder',color:'#123456'},{key:'e',name:'Elbow',color:'#654321'},{key:'old',name:'Archived',hidden:true}]},rackets:[],stringJobs:[],overgripJobs:[],fatigue:[],whatIf:[],
+  entries:[{id:'a',date:date(15),body:{s:2,e:0}},{id:'b',date:date(12),body:{s:3}},{id:'c',date:date(4),body:{s:4}},{id:'d',date:date(3),body:{s:5,e:0}}],
+  workouts:[{id:'w',date:date(12),pain:{s:6}}],sessionMetrics:[{date:date(3),pain:{s:7,old:8}}]};
+ A.syncParts();A.buildIx();A.bt='P';const view=A.bodyView(),chart=A.CS['pain-trends'],shoulder=chart.painSeries.find(p=>p.key==='s'),elbow=chart.painSeries.find(p=>p.key==='e'),i=n=>chart.dates.indexOf(date(n));
+ assert.strictEqual(chart.painSeries.length,2,'only active parts appear in the trend chart');
+ assert.strictEqual(shoulder.values[i(12)],6,'same-day reports use the maximum across sources');
+ assert.strictEqual(shoulder.values[i(3)],7,'session pain contributes to the daily peak');
+ assert.strictEqual(elbow.values[i(15)],0,'explicit zero stays a reported point');
+ assert.strictEqual(elbow.values[i(12)],null,'missing values are not zero');
+ assert(chart.tip(i(3)).includes('Shoulder 7/10')&&chart.tip(i(3)).includes('Elbow 0/10'),'day details include reported values');
+ assert(view.includes('Check-in history')&&view.includes('data-pain-toggle="s"')&&view.includes('Manage Shoulder')&&view.includes('+ Add body part'),'management, history and series toggles remain available');
+ assert(A.CS['pain-s']&&A.CS['pain-e']&&!A.CS['pain-old'],'individual active body-part cards and charts remain available');
+ assert(view.indexOf('Pain trends')<view.indexOf('Manage Shoulder'),'the combined trend chart precedes the individual cards');
+ const el={dataset:{chart:'pain-trends'},style:{},clientWidth:280,scrollWidth:560,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};
+ els.push(el);A.bindChartScrolls();els.pop();const series=el.innerHTML.match(/<g data-pain-series="s"[^>]*>([\s\S]*?)<\/g>/)[1];
+ assert.strictEqual((series.match(/<line /g)||[]).length,2,'long gaps are not connected');
+ assert.strictEqual((series.match(/stroke-dasharray="3 4"/g)||[]).length,1,'nearby nonconsecutive reports use a dashed line');
+ assert.strictEqual((series.match(/<circle /g)||[]).length,4,'each reported day has one dot');
+ const group={dataset:{painSeries:'s'},style:{}},button={dataset:{painToggle:'s'},classList:{toggle(){}},setAttribute(k,v){this[k]=v}},originalQuery=doc.querySelector;
+ doc.querySelector=()=>({querySelectorAll:()=>[group]});ctx.togglePainSeries(button);assert.strictEqual(group.style.display,'none');assert.strictEqual(button['aria-pressed'],'false');assert(!chart.tip(i(3)).includes('Shoulder'),'hidden series is excluded from day details');
+ ctx.togglePainSeries(button);assert.strictEqual(group.style.display,'');assert.strictEqual(button['aria-pressed'],'true');doc.querySelector=originalQuery;A.db.settings.parts=previousParts;A.syncParts();
+}
+{
  A.db={rackets:[{id:'r',name:'Pure',sport:'tennis'},{id:'r2',name:'Aero',sport:'tennis'}],
   stringJobs:[{id:'sj',racketId:'r',startDate:'2026-11-01',name:'Thicker gauge'}],overgripJobs:[{id:'og',racketId:'r2',startDate:'2026-11-02',model:'Tacky'}],
   entries:[{id:'e1',sessionId:'S1',racketId:'r',date:'2026-11-03',time:'10:00',hours:1},{id:'e2',sessionId:'S1',racketId:'r2',date:'2026-11-03',time:'10:00',hours:1}],
@@ -486,7 +510,7 @@ const sj=vm.runInContext("sessF.toString()",ctx);assert(!/rel/.test(sj.match(/Lo
  assert(sj.includes('lentSel.map')&&sj.includes('lentUse.length?lentUse:null'),'lent selection and durations persist with session metrics');
 }
 for(const f of[()=>A.sessF('r'),()=>A.sessF('r',A.db.entries.find(e=>e.sessionId)),()=>A.bodyF(),()=>A.fatF(),()=>A.workoutF(),()=>A.bodyF(A.db.entries.find(e=>e.body)),()=>A.fatF(A.db.fatigue[0])])f();
-A.buildIx();out='';A.tab='O';out+=A.mainList()+A.detail('r');for(const k of['P','L'])A.bt=k,out+=A.bodyView();assert(!/NaN|undefined/.test(out),'re-render has NaN/undefined: '+(out.match(/.{40}(NaN|undefined).{40}/)||[''])[0]);const ids=Object.keys(A.CS);assert(ids.length>=9,'charts registered: '+ids.length);
+A.buildIx();out='';A.tab='O';out+=A.mainList()+A.detail('r');for(const k of['P','L'])A.bt=k,out+=A.bodyView();assert(!/NaN|undefined/.test(out),'re-render has NaN/undefined: '+(out.match(/.{40}(NaN|undefined).{40}/)||[''])[0]);const ids=Object.keys(A.CS);assert(ids.includes('pain-trends')&&ids.includes('run-load'),'pain and load charts registered: '+ids.join(', '));
 for(const id of ids){const el={dataset:{chart:id},style:{},clientWidth:330,scrollWidth:4000,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};els.push(el);}
 A.bindChartScrolls();
 for(const el of els){assert(/^<svg/.test(el.innerHTML),el.dataset.chart+' drew');assert(!/NaN|undefined|Infinity/.test(el.innerHTML),el.dataset.chart+' has NaN/undefined/Infinity in SVG');}
