@@ -470,10 +470,11 @@ const A=ctx.api;
  delete A.db.stringJobs[0].targetHours;
  string=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);assert(string.includes('Expectation not set')&&!string.includes('remaining'),'no string-hours remainder is invented without a target');
  const age=vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:42})",ctx),expired=vm.runInContext("strAgeMeter({startDate:dateOffset(50),expectedAgeDays:42})",ctx);
- assert(age.includes('4.9 weeks elapsed · 1.1 weeks remaining')&&age.includes('6.0 weeks expected'),'calendar remainder uses the actual number of days');
- assert(expired.includes('1.1 weeks exceeded'),'calendar age shows the amount beyond the target');
- assert(vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:28})",ctx).includes('0.9 weeks exceeded'),'calendar excess uses the unrounded number of days');
- assert(vm.runInContext("strAgeMeter({startDate:dateOffset(42),expectedAgeDays:42})",ctx).includes('0.0 weeks remaining'),'calendar age shows zero remaining at the target');
+ assert(age.includes('4.9 wks elapsed · 1.1 wks remaining')&&age.includes('6.0 wks expected'),'calendar remainder uses compact units and the actual number of days');
+ assert(expired.includes('1.1 wks exceeded'),'calendar age shows the amount beyond the target');
+ assert(vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:28})",ctx).includes('0.9 wks exceeded'),'calendar excess uses the unrounded number of days');
+ assert(vm.runInContext("strAgeMeter({startDate:dateOffset(42),expectedAgeDays:42})",ctx).includes('0.0 wks remaining'),'calendar age shows zero remaining at the target');
+ assert(vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:42},true)",ctx).includes('4.9 weeks elapsed · 1.1 weeks remaining'),'racket details retain full units');
 }
 {
  A.db={rackets:[],stringJobs:[],overgripJobs:[],entries:[],workouts:[],sessionMetrics:[],fatigue:[{level:2},{level:3}],settings:{}};
@@ -586,7 +587,7 @@ console.log('OK: logic asserts passed;',ids.length,'charts built and drawn witho
  assert(A.sessionHistory('tennis').includes('Copy all')&&A.sessionHistory('padel').includes('Copy all'));
  assert(A.sessionHistory('tennis').includes('class=icon-button data-edit-session=')&&A.sessionHistory('tennis').includes('<rect x="8"'),'session actions are adjacent edit/copy icons');
  const age=A.strAgeMeter({startDate:A.today(),expectedAgeDays:42});
- assert(age.includes('0.0 weeks elapsed')&&age.includes('6.0 weeks expected'),'calendar age uses decimal weeks');
+ assert(age.includes('0.0 wks elapsed')&&age.includes('6.0 wks expected'),'calendar age uses compact decimal weeks');
  const originalDate=A.db.entries[0].date;
  A.db.entries[0].date='2010-01-01';A.db.fatigue.push({id:'ancient',date:'2009-01-01',level:1});
  A.buildIx();const dates=vm.runInContext('IX.dates',ctx);
