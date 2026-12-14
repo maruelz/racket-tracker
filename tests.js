@@ -7,7 +7,7 @@ let sheetValues=null;
 const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
 const els=[];const doc={querySelector:()=>stub,querySelectorAll:q=>q==='[data-chart]'?els:[],addEventListener(){},createElement:()=>stub};
 const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null,setItem(){}},history:stub,addEventListener(){},navigator:{},console,setTimeout,clearTimeout,Date,Math,alert(){},confirm:()=>true};
-ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,projectLoad,planRecords,planExpiry,loadSettings,recoveryCue,bodyTrend,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},set projection(v){projectionOn=v},CS,bindChartScrolls,today}',ctx);
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,projectLoad,planRecords,planExpiry,loadSettings,recoveryCue,bodyTrend,painChanges,painBurden,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},set projection(v){projectionOn=v},CS,bindChartScrolls,today}',ctx);
 const A=ctx.api;
 {
  const position=v=>vm.runInContext(`fatiguePosition(${v})`,ctx);
@@ -99,11 +99,52 @@ const A=ctx.api;
   workouts:[{id:'w',date:date(1),durationMinutes:60,intensity:2,pain:{hip:5}}],
   sessionMetrics:[{date:date(0),pain:{shoulder:4}}]};
  A.buildIx();A.loadView();const chart=A.CS['run-load'],i=n=>chart.dates.indexOf(date(n));
- assert.strictEqual(chart.body[i(3)],0);assert.strictEqual(chart.body[i(2)],2);
- assert.strictEqual(chart.body[i(1)],5,'the day uses the highest rating across body parts and record types, including archived parts');
- assert.strictEqual(chart.body[i(0)],4,'session pain contributes to the day');
  assert(chart.tip(i(3)).includes('Shoulder 0/10')&&chart.tip(i(2)).includes('Shoulder 2/10'),'lower pain remains in day details');
- assert(chart.tip(i(1)).includes('Hip 5/10'),'day details identify the highest rating');
+ assert(chart.tip(i(1)).includes('Hip 5/10')&&chart.tip(i(1)).includes('Shoulder 3/10'),'day details include all rated parts, including archived ones');
+ assert(chart.tip(i(0)).includes('Shoulder 4/10'),'session pain contributes to day details');
+}
+{
+ const parts=[{key:'shoulder',name:'Shoulder'},{key:'hip',name:'Hip',hidden:true}],obs=[
+  {date:'2026-01-01',body:{shoulder:0,hip:5}},{date:'2026-01-01',body:{shoulder:1}},
+  {date:'2026-01-04',body:{shoulder:4,hip:3}},{date:'2026-01-05',body:{shoulder:5}},
+  {date:'2026-01-20',body:{shoulder:1}},{date:'2026-01-21',body:{shoulder:4}}];
+ const changes=A.painChanges(obs,parts,'2026-01-20');
+ assert.strictEqual(changes.length,2,'only significant comparisons within fourteen days are shown');
+ const shoulder=changes.find(c=>c.key==='shoulder'),hip=changes.find(c=>c.key==='hip');
+ assert.strictEqual(shoulder.from,1,'same-day reports use the daily peak');
+ assert.strictEqual(shoulder.value,4);assert.strictEqual(shoulder.fromDate,'2026-01-01');
+ assert.strictEqual(hip.delta,-2,'improvements and archived parts remain visible');
+ assert(!changes.some(c=>c.date==='2026-01-20'),'a gap longer than fourteen days is not compared');
+ assert.strictEqual(A.painChanges(obs.slice(2,3),parts,'2026-01-20').length,0,'a single report is not compared to missing data');
+ const boundary=A.painChanges([{date:'2026-01-01',body:{shoulder:0}},{date:'2026-01-15',body:{shoulder:3}}],parts,'2026-01-15');
+ assert.strictEqual(boundary.length,1,'an explicit zero and a fourteen-day gap are comparable');
+}
+{
+ const dates=Array.from({length:20},(_,i)=>`2026-01-${String(i+1).padStart(2,'0')}`),parts=[{key:'s',name:'Shoulder'},{key:'e',name:'Elbow'}],obs=[
+  {date:dates[0],body:{s:4,e:0}},{date:dates[0],body:{s:2}},{date:dates[1],body:{s:4,e:0}},
+  {date:dates[2],body:{s:4,e:0}},{date:dates[3],body:{e:2}},{date:dates[8],body:{e:3}},{date:dates[10],body:{e:3}},
+  {date:dates[18],body:{s:9}}],b=A.painBurden(dates,obs,parts,dates[17]);
+ assert.strictEqual(b[0].value,4,'same-day ratings use one daily maximum and zero does not inflate the index');
+ assert.strictEqual(b[1].value,5);assert.strictEqual(b[2].value,6,'repeated reports increase persistence weighting');
+ assert.strictEqual(b[3].value,6.75,'separate body parts contribute without summing zeroes');
+ assert.strictEqual(b[4].value,b[3].value);assert.strictEqual(b[4].reported,false,'unrecorded days hold the last result instead of inventing new observations');
+ assert.strictEqual(b[10].breakBefore,true);assert(Array.from(b[10].expired).includes('Shoulder'),'a positive part expiring from the window breaks the line');
+ assert.strictEqual(b[17],null,'the held result becomes unknown after six unrecorded days');
+ assert.strictEqual(b[18],null,'future reports are never included');
+ const zeros=A.painBurden(dates,[{date:dates[0],body:{s:6}},{date:dates[1],body:{s:0}},{date:dates[2],body:{s:0}}],parts,dates[2]);
+ assert(zeros[2].value<zeros[0].value,'actual zero ratings contribute to the rolling mean');
+}
+{
+ const date=n=>vm.runInContext(`dateOffset(${n})`,ctx);
+ A.db={settings:{parts:[{key:'s',name:'Shoulder'},{key:'e',name:'Elbow'}]},rackets:[],stringJobs:[],overgripJobs:[],workouts:[],sessionMetrics:[],fatigue:[],whatIf:[],
+  entries:[{id:'p1',date:date(3),body:{s:1,e:6}},{id:'p2',date:date(0),body:{s:4,e:3}},{id:'p3',date:date(-1),body:{s:8}}]};
+ A.buildIx();A.projection=true;const view=A.loadView(),chart=A.CS['run-load'],i=chart.dates.indexOf(date(0));
+ assert.strictEqual(chart.painBurden[i].contributors.length,2,'the index combines the reported parts');
+ assert(chart.painBurden.slice(i+1).every(b=>b===null),'future pain is never projected');
+ assert(view.includes('All pain changes (2)')&&view.includes('Shoulder: 1 → 4')&&view.includes('Elbow: 6 → 3'),'the complete comparison list is accessible');
+ assert(chart.tip(i).includes('pain/soreness index')&&chart.tip(i).includes('Shoulder')&&chart.tip(i).includes('Elbow'),'day details explain the index contributors');
+ assert(chart.tip(i).includes('Shoulder worsening 1 → 4')&&chart.tip(i).includes('Elbow improving 6 → 3'),'day details identify every change');
+ A.projection=false;
 }
 {
  const date=n=>vm.runInContext(`dateOffset(${n})`,ctx);
@@ -244,12 +285,17 @@ const A=ctx.api;
  assert.strictEqual((el.innerHTML.match(/<circle /g)||[]).length,1,'only logged fatigue has a dot');
 }
 {
- const id='pain-marker-test',el={dataset:{chart:id},style:{},clientWidth:280,scrollWidth:280,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};
- A.CS[id]={timeline:true,dates:['1','2','3','4','5','6'],line:[0,0,0,0,0,0],reference:3.5,max:5,bmax:1,cues:Array(6).fill(null),body:[0,2,3,4,5,10],segs:Array.from({length:6},()=>[]),fatigue:Array(6).fill(null),tip:()=>''};
+ const id='pain-burden-test',el={dataset:{chart:id},style:{},clientWidth:280,scrollWidth:560,scrollLeft:0,innerHTML:'',previousElementSibling:{style:{},innerHTML:''},firstChild:{}};
+ const dates=Array.from({length:28},(_,i)=>`2026-01-${String(i+1).padStart(2,'0')}`),burden=dates.map(()=>null);
+ burden[19]={value:3,reported:true};burden[20]={value:5,reported:true};burden[21]={value:5,reported:false};
+ burden[22]={value:2,reported:true,breakBefore:true};burden[23]={value:0,reported:true};
+ A.CS[id]={timeline:true,dates,line:dates.map(()=>0),reference:3.5,max:5,bmax:1,cues:dates.map(()=>null),painBurden:burden,painMax:10,segs:dates.map(()=>[]),fatigue:dates.map(()=>null),tip:()=>''};
  els.push(el);A.bindChartScrolls();els.pop();delete A.CS[id];
- assert.strictEqual((el.innerHTML.match(/fill="var\(--pain-marker\)"/g)||[]).length,2,'pain 3 and 4 use the standard marker');
- assert.strictEqual((el.innerHTML.match(/fill="var\(--pain-warning\)"/g)||[]).length,2,'pain 5 and above use the warning marker');
- assert.strictEqual((el.innerHTML.match(/<path /g)||[]).length,4,'pain below 3 does not create a marker');
+ assert(el.innerHTML.includes('fill="var(--pain-warning)" opacity=.14'),'consecutive reported days have a shaded area');
+ assert(el.innerHTML.includes('stroke="var(--pain-warning)" stroke-width=1.8 stroke-dasharray="3 4"'),'held values use a dashed line');
+ assert(!el.innerHTML.includes('data-pain-score=')&&!el.innerHTML.includes('<circle '),'individual ratings and zeroes are not plotted as markers');
+ assert.strictEqual((el.innerHTML.match(/fill="var\(--pain-warning\)" opacity=.14/g)||[]).length,2,'a stale contributor breaks the area instead of connecting a false improvement');
+ assert(el.previousElementSibling.innerHTML.includes('>Pain</span>')&&+el.innerHTML.match(/height=(\d+) viewBox/)[1]<370,'the index has a compact labelled lane');
 }
 {
  A.db={rackets:[{id:'r',name:'Pure',sport:'tennis'},{id:'r2',name:'Aero',sport:'tennis'}],
