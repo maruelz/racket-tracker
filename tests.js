@@ -3,11 +3,11 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(__dirname+'/index.html','utf8');
 let js=html.slice(html.indexOf('<script>')+8,html.lastIndexOf('</script>'));
 js=js.replace(/\(async\(\)=>\{db=migrate[\s\S]*\}\)\(\);\s*$/,''); // drop boot IIFE
-let sheetValues=null;
-const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:()=>true,apply:()=>stub});
+let sheetValues=null,lastSheetHtml='';
+const stub=new Proxy(function(){},{get:(t,k)=>k==='querySelector'&&sheetValues?q=>sheetValues[q]||null:k===Symbol.toPrimitive?()=>'':k==='length'?0:k==='then'?undefined:stub,set:(t,k,v)=>{if(k==='innerHTML')lastSheetHtml=v;return true},apply:()=>stub});
 const els=[];const doc={querySelector:()=>stub,querySelectorAll:q=>q==='[data-chart]'?els:[],addEventListener(){},createElement:()=>stub};
 const ctx={document:doc,indexedDB:{open:()=>stub},localStorage:{getItem:()=>null,setItem(){}},history:stub,addEventListener(){},navigator:{},console,setTimeout,clearTimeout,Date,Math,alert(){},confirm:()=>true};
-ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,projectLoad,planRecords,planExpiry,loadSettings,recoveryCue,bodyTrend,painBurden,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,INFO,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},set projection(v){projectionOn=v},CS,bindChartScrolls,today}',ctx);
+ctx.window=ctx;vm.createContext(ctx);vm.runInContext(js+';this.api={slideH,chipsH,sessF,jobF,menu,gripMeter,racketSince,lastPlayed,sTxt,stringers,fatSeries,episodes,loadView,bodyF,fatF,workoutF,partF,syncParts,updatePain,pick,norm,upgradeFatigueScale,FN,buildIx,render,mainList,detail,bodyView,fitDisplay,fitProfile,cmpTxt,blockHours,blockLimit,stoppedDates,strAgeMeter,strTarget,rangeControls,timeLabel,wkBlock,racketOverview,thoughtView,thoughtItems,thoughtLinkLabel,thoughtLinksHtml,sessionGroups,sessionHistory,sessionCopyText,loadRecords,loadRecordText,loadHistoryText,copyLoadRecord,copyLoadHistory,lentUseEntries,lentMinutesFit,deleteRacketData,activityRecords,dailyActivity,adaptiveLoad,projectLoad,planRecords,planExpiry,loadSettings,recoveryCue,bodyTrend,painBurden,prunePastWhatIf,whatIfView,whatIfF,loadModelSettings,INFO,equipmentHours:f=>H(f),personalHours:f=>PH(f),FIT,LOOK_FLAGS,VERDICTS,LEGACY_VERDICTS,today,get db(){return db},set db(v){db=v},set bt(v){bt=v},set tab(v){tab=v},set projection(v){projectionOn=v},CS,bindChartScrolls,today}',ctx);
 const A=ctx.api;
 {
  const position=v=>vm.runInContext(`fatiguePosition(${v})`,ctx);
@@ -459,8 +459,14 @@ const A=ctx.api;
 {
  A.db={rackets:[{id:'r',sport:'tennis'}],stringJobs:[{id:'s',racketId:'r',targetHours:12}],overgripJobs:[{id:'g',racketId:'r',targetHours:16}],entries:[{stringJobId:'s',hours:4.6},{overgripJobId:'g',hours:12.7}],sessionMetrics:[]};
  let string=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx),grip=vm.runInContext("gripMeter(db.rackets[0],db.overgripJobs[0])",ctx);
- assert(string.includes('4.6 h used · 7.4 h remaining')&&string.includes('12.0 h expected'),'string gauge shows remaining hours against its target');
- assert(grip.includes('12.7 h used · 3.3 h remaining')&&grip.includes('16.0 h expected'),'overgrip gauge shows remaining hours against its target');
+ assert(string.includes('Equipment-use hours · 7.4 h remaining'),'string gauge shows playable hours remaining');
+ assert(grip.includes('Equipment-use hours · 3.3 h remaining'),'overgrip gauge shows playable hours remaining');
+ A.db.stringJobs[0].expectedUndegradedHours=8;
+ assert(vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx).includes('3.4/7.4 h remaining'),'string gauge shows remaining hours to degradation and playable thresholds');
+ A.db.entries[0].hours=9;
+ assert(vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx).includes('3.0 h remaining'),'string gauge shows playable hours remaining after the degradation threshold');
+ A.db.entries[0].hours=4.6;
+ delete A.db.stringJobs[0].expectedUndegradedHours;
  A.db.entries[0].hours=12;A.db.entries[1].hours=16;
  assert(vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx).includes('0.0 h remaining'),'string hours show zero remaining at the target');
  assert(vm.runInContext("gripMeter(db.rackets[0],db.overgripJobs[0])",ctx).includes('0.0 h remaining'),'overgrip hours show zero remaining at the target');
@@ -470,11 +476,17 @@ const A=ctx.api;
  delete A.db.stringJobs[0].targetHours;
  string=vm.runInContext("strMeter(db.rackets[0],db.stringJobs[0])",ctx);assert(string.includes('Expectation not set')&&!string.includes('remaining'),'no string-hours remainder is invented without a target');
  const age=vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:42})",ctx),expired=vm.runInContext("strAgeMeter({startDate:dateOffset(50),expectedAgeDays:42})",ctx);
- assert(age.includes('4.9 wks elapsed · 1.1 wks remaining')&&age.includes('6.0 wks expected'),'calendar remainder uses compact units and the actual number of days');
+ assert(age.includes('Calendar age · 1.1 wks remaining'),'calendar remainder uses compact units and actual elapsed days');
+ assert(vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:42,expectedUndegradedAgeDays:28})",ctx).includes('1.1 wks remaining'),'calendar gauge shows playable age remaining after the degradation threshold');
  assert(expired.includes('1.1 wks exceeded'),'calendar age shows the amount beyond the target');
  assert(vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:28})",ctx).includes('0.9 wks exceeded'),'calendar excess uses the unrounded number of days');
  assert(vm.runInContext("strAgeMeter({startDate:dateOffset(42),expectedAgeDays:42})",ctx).includes('0.0 wks remaining'),'calendar age shows zero remaining at the target');
  assert(vm.runInContext("strAgeMeter({startDate:dateOffset(34),expectedAgeDays:42},true)",ctx).includes('4.9 weeks elapsed · 1.1 weeks remaining'),'racket details retain full units');
+ A.db.entries.forEach(e=>{e.racketId='r';e.date=date(2)});A.db.rackets[0].acquired=date(56);
+ const since=A.racketSince(A.db.rackets[0]);
+ assert(since.includes('Since '+vm.runInContext("sd(dateOffset(56))",ctx))&&since.includes('8 wks · 17.3 h use'),'racket summary separates the acquisition date and rounds shorter ages to weeks');
+ assert(vm.runInContext("ln('Force + Air',4.6,{startDate:dateOffset(56)})",ctx).includes('8 wks')&&!vm.runInContext("ln('Force + Air',4.6,{startDate:dateOffset(56)})",ctx).includes('56d'),'setup summaries show short equipment ages in rounded weeks');
+ assert.strictEqual(A.lastPlayed(A.db.rackets[0]),'last played 2d ago','last-played text is calculated independently of the selected chart range');
 }
 {
  A.db={rackets:[],stringJobs:[],overgripJobs:[],entries:[],workouts:[],sessionMetrics:[],fatigue:[{level:2},{level:3}],settings:{}};
@@ -554,7 +566,7 @@ A.db={schemaVersion:1,app:'racket-tracker',rackets:[{id:'r',name:'Pure',sport:'t
 A.norm();A.norm();A.upgradeFatigueScale();
 const s5=A.db.entries.find(e=>e.id==='e2');assert.strictEqual(s5.stringJobId,'s1','09:00 session on 10:00 restring day -> old strings');
 const s5b=A.db.entries.find(e=>e.id==='e3');assert.strictEqual(s5b.stringJobId,'s2','untimed same-day session -> new strings');
-let out='';A.buildIx();vm.runInContext("chartPrefs['racket-home-r']={days:9999};chartPrefs['racket-r']={days:9999}",ctx);assert(A.wkBlock(A.db.rackets[0]).includes('All time'),'racket home card supports all-time range');assert(A.racketOverview(A.db.rackets[0],A.db.entries).includes('All time'),'racket detail chart supports all-time range');out+=A.mainList();A.tab='O';out+=A.detail('r');A.tab='S';out+=A.detail('r');A.tab='U';out+=A.detail('r');
+let out='';A.buildIx();vm.runInContext("chartPrefs['racket-home-r']={days:9999};chartPrefs['racket-r']={days:9999}",ctx);assert(A.wkBlock(A.db.rackets[0]).includes('data-range="racket-home-r"')&&!A.wkBlock(A.db.rackets[0]).includes('All time'),'racket home range is shown by the selected chip, not a duplicate label');assert(A.racketOverview(A.db.rackets[0],A.db.entries).includes('data-range="racket-r"')&&!A.racketOverview(A.db.rackets[0],A.db.entries).includes('Last 9999 days'),'racket detail range is shown by its selected chip');out+=A.mainList();A.tab='O';out+=A.detail('r');A.tab='S';out+=A.detail('r');A.tab='U';out+=A.detail('r');
 for(const k of['P','L'])A.bt=k,out+=A.bodyView();
 assert(!/NaN|undefined/.test(out),'builder HTML has NaN/undefined: '+(out.match(/.{40}(NaN|undefined).{40}/)||[''])[0]);
 const bodies=A.db.entries.filter(e=>e.body&&e.checkId==='C1');assert.strictEqual(bodies.length,1,'duplicate per-racket check-ins merged');assert.strictEqual(bodies[0].racketId,null);assert.strictEqual(JSON.stringify(bodies[0].legacy.racketIds.slice().sort()),'["r","r2"]','legacy racket link kept as data');assert.strictEqual(bodies[0].body.when,undefined);
@@ -687,9 +699,11 @@ console.log('OK: all-time chart geometry, history copying, racket dates and week
   const grip=A.db.overgripJobs.find(g=>g.racketId==='p');
   assert.strictEqual(entry.overgripJobId,grip.id,'padel session wear is attributed to the overgrip');
   assert.strictEqual(grip.targetHours,8,'padel overgrip expected life is saved');
-  assert(A.wkBlock(A.db.rackets.find(r=>r.id==='p')).includes('equipment use'));
+  A.menu('p');assert(lastSheetHtml.includes('Edit overgrip'),'padel racket menu exposes editing its current overgrip');
+  A.jobF('g','fix','p',grip);assert(fields.some(f=>f.k==='mm'&&f.v==='Tacky padel'),'padel overgrip editing preloads its model');
+  assert(A.wkBlock(A.db.rackets.find(r=>r.id==='p')).includes('last played')&&!A.wkBlock(A.db.rackets.find(r=>r.id==='p')).includes('equipment use</div>'),'racket chart summary shows last-played context without duplicate equipment hours');
   const overview=A.racketOverview(A.db.rackets.find(r=>r.id==='p'),A.db.entries.filter(e=>e.racketId==='p'));
-  assert(overview.includes('Tacky padel')&&overview.includes('8.0 h expected'),'padel overview displays the overgrip wear bar and expectation');
+  assert(overview.includes('Tacky padel')&&overview.includes('8.0 h expected')&&overview.includes('last played'),'padel overview displays overgrip wear and last-played context');
   for(const metric of [{brainFog:0},{onsetMinutes:20},{brainFog:1,onsetMinutes:35}]){
    const old={id:'old',sessionId:'legacy',racketId:'r',date:A.today(),hours:null};
    A.db={settings:{parts:[]},rackets:[{id:'r',name:'Racket',sport:'tennis'}],entries:[old],sessionMetrics:[{sessionId:'legacy',...metric}],fatigue:[],workouts:[],stringJobs:[],overgripJobs:[]};
